@@ -1,0 +1,18 @@
+from yourmeow import MockBackend, YourMeow
+
+from negocat import NegoCat
+
+
+async def test_consumer():
+    async with NegoCat(backend=MockBackend()) as agent:
+        assert isinstance(agent, YourMeow)
+        assert agent.config.name == "NegoCat"
+        assert agent.config.model.provider == "ollama"
+        assert agent.config.model.name == "qwen3:8b"
+        assert "negotiates bills" in agent.get_system_prompt()
+        assert not agent.get_tools()
+        response = await agent.run("Lower my bill")
+        events = [e async for e in agent.stream("Lower my bill")]
+        assert response.content == "NegoCat: Lower my bill"
+        assert events[-1].response == response
+        assert "".join(e.delta for e in events) == response.content
