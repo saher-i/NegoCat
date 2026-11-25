@@ -60,3 +60,41 @@ It asserts the outbound function schema, normalized completion and streamed call
 fragment reconstruction, cancellation cleanup, and typed unreachable-endpoint failures.
 A local unreachable endpoint may surface as RequestTimeoutError or ProviderUnavailableError,
 depending on LiteLLM/HTTP transport behavior. No server is stopped for the failure probe.
+
+## M3 tool-assisted runtime
+
+```sh
+source .venv/bin/activate
+pip install -e '../YourMeow[llm,runtime]' -e '.[dev]'
+python examples/verify_runtime.py --provider lmstudio --model liquid/lfm2.5-1.2b --base-url http://127.0.0.1:1234/v1
+# Optional two-calculation model capability check:
+python examples/verify_runtime.py --provider lmstudio --model liquid/lfm2.5-1.2b --base-url http://127.0.0.1:1234/v1 --multi
+```
+
+The demonstration measures actual calculate_savings executions, asserts the result and
+original call ID appear in the next LLM request, and checks that a subsequent model
+response terminates the graph. It checks both run and streaming, without hardcoding a
+final assistant sentence. A weak model may repeat tool requests until runtime limits
+stop execution; this is reported as a failed verification, never hidden by model retries.
+
+Construct `NegoCat(backend=..., runtime=LangGraphRuntime())` for full execution.
+Without runtime, the M1/M2 single-completion interfaces and examples are preserved.
+Runtime mode supplies calculate_savings, compare_offers (first-year cost includes fees),
+and validate_offer (explicit budget/contract constraints). No tool contacts a bill
+provider or invents policy. Sync functions are executed in worker threads.
+
+YourMeow owns graph construction, validation and execution; NegoCat owns these arithmetic
+tools and its prompt. Check RunResult.status before using the response as a successful
+answer. For stream consumers, model_event deltas are provisional and final_response
+marks a completed answer. Context is explicit and run-local; no sessions are stored.
+If imports fail after Finder marks editable .pth files hidden, clear their hidden flags
+with `chflags nohidden .venv/lib/python3.13/site-packages/__editable__*.pth`.
+
+Interactive runtime mode is opt-in; existing CLI behavior remains the default:
+
+```sh
+python examples/chat.py --runtime --provider lmstudio --model liquid/lfm2.5-1.2b --base-url http://127.0.0.1:1234/v1
+```
+
+This mode shows tool activity followed by the certified final answer, omitting provisional
+model drafts. It carries the complete assistant/tool protocol history into the next turn.

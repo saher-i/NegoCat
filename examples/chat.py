@@ -23,8 +23,13 @@ async def chat(args: argparse.Namespace) -> None:
             provider=args.provider, name=args.model, base_url=args.base_url, request_timeout=120
         ),
     )
+    runtime = None
+    if args.runtime:
+        from yourmeow.runtime.graph import LangGraphRuntime
+
+        runtime = LangGraphRuntime()
     history: list[Message] = []
-    async with NegoCat(config=config, backend=backend, owns_backend=True) as agent:
+    async with NegoCat(config=config, backend=backend, owns_backend=True, runtime=runtime) as agent:
         while True:
             try:
                 text = input("You> ")
@@ -39,11 +44,25 @@ async def chat(args: argparse.Namespace) -> None:
             try:
                 async with aclosing(agent.stream(text, history=history)) as events:
                     async for event in events:
+                        if args.runtime:
+                            if event.type == "tool_started":
+                                print(f"[tool: {event.tool_name}]", flush=True)
+                            elif event.type in {"run_completed", "run_failed"}:
+                                result = event.result
+                            continue
                         if event.type == "text_delta":
                             print(event.delta, end="", flush=True)
                         elif event.type == "completed":
                             result = event.response
                 print()
+                if result and args.runtime:
+                    if result.status == "completed":
+                        print(result.response.content)
+                        # Keep the full protocol history; the agent prepends its own system prompt.
+                        history = list(result.messages[1:])
+                    else:
+                        print(f"Run {result.status}: {result.error or 'execution limit reached'}")
+                    continue
                 if result:
                     history.extend(
                         [
@@ -68,6 +87,7 @@ def main() -> None:
     parser.add_argument("--model", default="qwen3:8b")
     parser.add_argument("--base-url")
     parser.add_argument("--mock", action="store_true")
+    parser.add_argument("--runtime", action="store_true", help="Execute tools through LangGraph")
     args = parser.parse_args()
     try:
         asyncio.run(chat(args))
