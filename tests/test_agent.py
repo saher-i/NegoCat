@@ -16,3 +16,25 @@ async def test_consumer():
         assert response.content == "NegoCat: Lower my bill"
         assert events[-1].response == response
         assert "".join(e.delta for e in events) == response.content
+
+
+async def test_litellm_consumer(monkeypatch):
+    import pytest
+
+    pytest.importorskip("litellm")
+    from unittest.mock import AsyncMock
+
+    from yourmeow import AgentConfig, ModelConfig
+    from yourmeow.backends.litellm import LiteLLMBackend
+
+    backend = LiteLLMBackend()
+    transport = AsyncMock(
+        return_value={"choices": [{"message": {"content": "strategy"}, "finish_reason": "stop"}]}
+    )
+    monkeypatch.setattr(backend._llm, "acompletion", transport)
+    agent = NegoCat(
+        config=AgentConfig(name="NegoCat", model=ModelConfig(provider="lmstudio", name="local")),
+        backend=backend,
+    )
+    assert (await agent.run("Help")).content == "strategy"
+    assert "negotiates" in transport.call_args.kwargs["messages"][0]["content"]
