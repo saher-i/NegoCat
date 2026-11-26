@@ -98,3 +98,49 @@ python examples/chat.py --runtime --provider lmstudio --model liquid/lfm2.5-1.2b
 
 This mode shows tool activity followed by the certified final answer, omitting provisional
 model drafts. It carries the complete assistant/tool protocol history into the next turn.
+
+## YourMeow Studio · graphical chat
+
+Build the reusable frontend once in the framework repository:
+
+```sh
+cd /Users/kitty333/Desktop/YourMeow/apps/studio
+npm ci
+npm run build
+```
+
+Then start NegoCat's registration host:
+
+```sh
+cd /Users/kitty333/Desktop/NegoCat
+source .venv/bin/activate
+pip install -e '../YourMeow[llm,runtime,studio]' -e '.[dev]'
+python examples/studio.py --provider lmstudio --model liquid/lfm2.5-1.2b --base-url http://127.0.0.1:1234/v1
+```
+
+Open **http://127.0.0.1:8000**. Your existing LM Studio server must be running on 1234.
+Studio itself does not start inference servers or download models. `--mock` selects an
+explicit offline echo backend. `--port` changes the local Studio port.
+
+Try the supplied savings, comparison and budget-check prompts. Tool cards show real
+arguments/results and measured durations. Budget-only offer checks no longer require
+an unrelated contract-length limit; an explicitly supplied limit still works unchanged.
+The final prose comes from the model and may contain mistakes even when tool results
+are correct—expand the actual result card to inspect calculations.
+
+Settings apply to subsequent runs. Credentials stay in Python; cloud execution requires
+explicit acknowledgement. New chats are isolated; histories are temporary and discarded
+on disconnect. Stop cancels the run, though synchronous threads or server-side inference
+may continue underneath. CLI examples remain unchanged.
+
+For frontend development, run `npm run dev` in YourMeow/apps/studio while this host runs,
+and open http://127.0.0.1:5173. For missing imports, confirm .venv is active and repeat the
+editable install. If macOS marks editable .pth files hidden, clear their flags using
+`chflags nohidden .venv/lib/python3.13/site-packages/__editable__*.pth`.
+See the framework's docs/studio.md for registration, protocol, test commands and limits.
+
+The current local environment uses built wheels to avoid macOS hiding generated editable
+.pth import files. The Studio launcher finds the built assets in the adjacent YourMeow
+checkout; `--frontend-dir` overrides that asset path. Framework/agent source edits require
+rebuilding and reinstalling local wheels in this mode. See YourMeow/docs/studio.md for
+commands; editable installation remains available where .pth flags are not being changed.

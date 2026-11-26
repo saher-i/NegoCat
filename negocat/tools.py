@@ -38,12 +38,14 @@ def compare_offers(current_bill: float, offers: list[Offer]) -> list[dict]:
 
 
 @tool
-def validate_offer(offer: Offer, max_monthly_bill: float, max_contract_months: int) -> dict:
+def validate_offer(
+    offer: Offer, max_monthly_bill: float, max_contract_months: int | None = None
+) -> dict:
     """Check an offer against explicit monthly budget and contract-length constraints."""
     value = Offer.model_validate(offer)
     reasons = []
     if value.monthly_bill > max_monthly_bill:
         reasons.append("monthly_bill_exceeds_budget")
-    if value.contract_months > max_contract_months:
+    if max_contract_months is not None and value.contract_months > max_contract_months:
         reasons.append("contract_exceeds_limit")
     return {"valid": not reasons, "reasons": reasons}

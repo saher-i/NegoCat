@@ -85,3 +85,17 @@ async def test_runtime_consumer():
     result = await agent.run("Calculate savings")
     assert result.status == "completed" and result.response.content == "25 per month"
     assert result.model_calls == 2 and result.tool_calls == 1
+
+
+async def test_budget_only_constraint():
+    result = await ToolExecutor(ToolRegistry([validate_offer])).execute(
+        ToolCallRequest(
+            id="budget",
+            name="validate_offer",
+            arguments={"offer": {"name": "Offer", "monthly_bill": 75}, "max_monthly_bill": 70},
+        )
+    )
+    assert result.success and result.output == {
+        "valid": False,
+        "reasons": ["monthly_bill_exceeds_budget"],
+    }
