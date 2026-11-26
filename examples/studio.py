@@ -16,6 +16,11 @@ def main() -> None:
     parser.add_argument("--model", default="liquid/lfm2.5-1.2b")
     parser.add_argument("--base-url", default="http://127.0.0.1:1234/v1")
     parser.add_argument("--mock", action="store_true")
+    parser.add_argument(
+        "--session-db",
+        type=Path,
+        help="Enable opt-in local recording; new chats remain temporary by default",
+    )
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument(
         "--frontend-dir",
@@ -47,7 +52,14 @@ def main() -> None:
             owns_backend=True,
         )
 
+    sessions = None
+    if args.session_db:
+        from yourmeow.sessions import SessionService
+        from yourmeow.sessions.sqlite import SQLiteRepository
+
+        sessions = SessionService(SQLiteRepository(args.session_db))
     studio = Studio(
+        sessions=sessions,
         frontend_dir=args.frontend_dir,
         allowed_origins=(
             f"http://127.0.0.1:{args.port}",

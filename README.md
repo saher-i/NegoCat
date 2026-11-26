@@ -144,3 +144,63 @@ The current local environment uses built wheels to avoid macOS hiding generated 
 checkout; `--frontend-dir` overrides that asset path. Framework/agent source edits require
 rebuilding and reinstalling local wheels in this mode. See YourMeow/docs/studio.md for
 commands; editable installation remains available where .pth flags are not being changed.
+
+## M4 · recorded sessions
+
+Recording remains **off** unless explicitly selected. The current macOS `.venv` uses local
+wheels because generated editable `.pth` files repeatedly become hidden. Rebuild/reinstall
+after framework source changes; no import-path hacks are required:
+
+```sh
+cd /Users/kitty333/Desktop/YourMeow
+.venv/bin/python -m pip install -e '.[llm,runtime,studio,sessions,dev]'
+.venv/bin/python -m build
+cd apps/studio
+npm ci
+npm run build
+cd /Users/kitty333/Desktop/NegoCat
+.venv/bin/python -m pip install 'aiosqlite>=0.22,<0.23'
+.venv/bin/python -m build
+.venv/bin/python -m pip install --no-deps --force-reinstall ../YourMeow/dist/yourmeow-0.1.0-py3-none-any.whl dist/negocat-0.1.0-py3-none-any.whl
+.venv/bin/python examples/studio.py --session-db ~/.yourmeow/sessions.sqlite3 --provider lmstudio --model liquid/lfm2.5-1.2b --base-url http://127.0.0.1:1234/v1
+```
+
+Open **http://127.0.0.1:8000**. Choose **Full · saved locally** before creating a new chat.
+Saved conversations survive refresh and application restart. Expand historical tool cards,
+select a recorded turn's run details, rename/delete conversations, or download session/run
+JSON. Metadata-only sessions retain metrics without transcripts and reopen read-only.
+Temporary chats still disappear on disconnect. Models may choose incorrect arguments:
+inspect the actual result cards; recording preserves errors rather than correcting history.
+
+CLI recording uses exactly the same framework service, independently of Studio:
+
+```sh
+# Explicit recording also selects runtime execution:
+.venv/bin/python examples/chat.py --runtime --recording full --session-db ~/.yourmeow/sessions.sqlite3 --provider lmstudio --model liquid/lfm2.5-1.2b --base-url http://127.0.0.1:1234/v1
+# Independent session command; prints the new session ID:
+.venv/bin/python examples/sessions.py --session-db ~/.yourmeow/sessions.sqlite3 chat --recording full --mock
+.venv/bin/python examples/sessions.py --session-db ~/.yourmeow/sessions.sqlite3 list
+.venv/bin/python examples/sessions.py --session-db ~/.yourmeow/sessions.sqlite3 chat --session SESSION_ID --provider lmstudio --model liquid/lfm2.5-1.2b --base-url http://127.0.0.1:1234/v1
+.venv/bin/python examples/sessions.py --session-db ~/.yourmeow/sessions.sqlite3 show SESSION_ID
+.venv/bin/python examples/sessions.py --session-db ~/.yourmeow/sessions.sqlite3 export SESSION_ID --format jsonl
+.venv/bin/python examples/sessions.py --session-db ~/.yourmeow/sessions.sqlite3 run RUN_ID
+.venv/bin/python examples/sessions.py --session-db ~/.yourmeow/sessions.sqlite3 replay RUN_ID
+.venv/bin/python examples/sessions.py --session-db ~/.yourmeow/sessions.sqlite3 delete SESSION_ID
+```
+
+`show`, `export`, `run` and `replay` do not load a model or execute a tool. Replay prints
+explicitly labelled recorded historical events. Use `quit`/EOF to exit chat; stop Studio
+before starting another execution-service process against the same database. Read-only
+inspection/export can run while Studio is open. Failed/cancelled turns retain traces but
+are excluded from future model context. Deletion removes logical records, not external
+backups/exports or guaranteed forensic traces. Credentials remain backend-owned.
+
+Opt-in live verification uses a dedicated temporary database and checks streaming,
+non-streaming, actual tool results in model inputs, reopen, offline replay and deletion:
+
+```sh
+.venv/bin/python examples/verify_sessions.py --provider lmstudio --model liquid/lfm2.5-1.2b --base-url http://127.0.0.1:1234/v1
+```
+
+See **YourMeow/docs/sessions.md** for public APIs/privacy/recovery and
+**YourMeow/docs/m4-verification.md** for actual results, screenshots and limitations.

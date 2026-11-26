@@ -11,6 +11,11 @@ from negocat import NegoCat
 
 
 async def chat(args: argparse.Namespace) -> None:
+    if args.recording != "off" or args.session:
+        from sessions import recorded_chat
+
+        await recorded_chat(args)
+        return
     if args.mock:
         backend = MockBackend()
     else:
@@ -88,6 +93,11 @@ def main() -> None:
     parser.add_argument("--base-url")
     parser.add_argument("--mock", action="store_true")
     parser.add_argument("--runtime", action="store_true", help="Execute tools through LangGraph")
+    parser.add_argument("--recording", choices=("off", "metadata", "full"), default="off")
+    parser.add_argument("--session-db", default="~/.yourmeow/sessions.sqlite3")
+    parser.add_argument(
+        "--session", help="Continue a saved full session; implies runtime execution"
+    )
     args = parser.parse_args()
     try:
         asyncio.run(chat(args))

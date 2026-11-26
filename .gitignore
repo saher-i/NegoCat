@@ -5,3 +5,11 @@ dist/
 build/
 .pytest_cache/
 .ruff_cache/
+
+# Local session databases and exports
+*.sqlite3
+*.sqlite3-*
+*.sqlite3.lock
+*.db
+*.db-*
+exports/
