@@ -9,7 +9,9 @@ async def test_consumer():
         assert agent.config.name == "NegoCat"
         assert agent.config.model.provider == "ollama"
         assert agent.config.model.name == "qwen3:8b"
-        assert "negotiates bills" in agent.get_system_prompt()
+        from negocat.prompts import SYSTEM_PROMPT
+
+        assert agent.get_system_prompt() == SYSTEM_PROMPT
         assert not agent.get_tools()
         response = await agent.run("Lower my bill")
         events = [e async for e in agent.stream("Lower my bill")]
@@ -37,4 +39,6 @@ async def test_litellm_consumer(monkeypatch):
         backend=backend,
     )
     assert (await agent.run("Help")).content == "strategy"
-    assert "negotiates" in transport.call_args.kwargs["messages"][0]["content"]
+    from negocat.prompts import SYSTEM_PROMPT
+
+    assert transport.call_args.kwargs["messages"][0]["content"] == SYSTEM_PROMPT

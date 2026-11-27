@@ -204,3 +204,78 @@ non-streaming, actual tool results in model inputs, reopen, offline replay and d
 
 See **YourMeow/docs/sessions.md** for public APIs/privacy/recovery and
 **YourMeow/docs/m4-verification.md** for actual results, screenshots and limitations.
+
+## M4.5 · Preference Lab
+
+After rebuilding/reinstalling the YourMeow wheel and rebuilding the Studio frontend using
+the M4 commands above, start the same server:
+
+```sh
+cd /Users/kitty333/Desktop/NegoCat
+.venv/bin/python examples/studio.py --session-db ~/.yourmeow/sessions.sqlite3 --provider lmstudio --model liquid/lfm2.5-1.2b --base-url http://127.0.0.1:1234/v1
+```
+
+Open **http://127.0.0.1:8000 → Preferences**. Create a dataset, select an exact model
+invocation from a full recorded chat (or enter a custom prompt), configure candidates,
+acknowledge saving the context, and generate. Candidate tool requests are proposals only:
+none of NegoCat's tools run in this workspace. Select A/B, tie, neither or skip and save.
+Provenance is revealed after saving; the stored choice uses candidate IDs rather than
+left/right positions. Reopen comparisons, edit labels, inspect export exclusions, or delete.
+
+The generic implementation, SQLite migration, APIs and export schemas belong entirely to
+YourMeow. See **YourMeow/docs/preferences.md** and **YourMeow/docs/m45-verification.md**.
+To compare a recorded invocation without Studio, stop the Studio writer and run the
+framework's interactive example:
+
+```sh
+cd /Users/kitty333/Desktop/YourMeow
+.venv/bin/python examples/preferences.py --session-db ~/.yourmeow/sessions.sqlite3 --invocation-id INVOCATION_ID --provider lmstudio --model liquid/lfm2.5-1.2b --base-url http://127.0.0.1:1234/v1 --output /YOUR/LOCAL/EXPORT/DIRECTORY
+```
+
+An independent, explicitly **synthetic** NegoCat smoke check records a source, audits two
+model-only requests, verifies identical inputs and no additional tool execution, tests
+orientation/exports and deletes its temporary records:
+
+```sh
+cd /Users/kitty333/Desktop/NegoCat
+.venv/bin/python examples/verify_preferences.py --mock
+# Opt-in local live check; does not start/download a model:
+.venv/bin/python examples/verify_preferences.py --provider lmstudio --model liquid/lfm2.5-1.2b --base-url http://127.0.0.1:1234/v1
+```
+
+Verification selections are synthetic, excluded from normal exports, and are not real
+human judgments for training. Identical outputs are excluded even when tool call IDs
+differ. Native JSONL preserves tool proposals; DPO-oriented export supports text-only
+contexts and explains exclusions. The 1.2B model may invent a target bill or truncate an
+answer; inspect actual candidates rather than assuming either is suitable training data.
+
+## Reliability baseline and model inspection
+
+The current prompt tells NegoCat to distinguish information from requested actions and ask
+for missing arguments. Tool descriptions identify established amounts/constraints and the
+existing optional fee/contract calculation assumptions. These are instructions, not a
+semantic enforcement boundary: the 1.2B model still invented a target of zero in verification.
+Supported zero-priced offers remain valid.
+
+In Studio, open Run details → **Invocations**, expand a model call, and inspect Input/Output,
+tool correlations, Decision and Metrics. Full recording is required to retain private inputs.
+Choose recording mode **before** clicking New chat. Restart an already-running Studio after
+reinstalling wheels so it loads the updated Python prompt/backend code.
+
+The reproducible model-only ablation script is `examples/evaluate_reliability.py`:
+
+```sh
+# Inspect preserved observations without inference:
+.venv/bin/python examples/evaluate_reliability.py --output ../YourMeow/docs/examples/reliability --summarize
+# For a NEW ablation, capture A before changing prompts/descriptions:
+.venv/bin/python examples/evaluate_reliability.py --output /YOUR/TEMP/ABLATION --experiments A
+# After changing only the intended prompt/schema variables:
+.venv/bin/python examples/evaluate_reliability.py --output /YOUR/TEMP/ABLATION --experiments B,C,D
+```
+
+The script refuses to overwrite observations, only permits a loopback probe and never
+executes tools. Running A after this improvement creates a baseline of the current
+configuration, not a recreation of the old one. Original A–D observations are preserved in
+YourMeow's report artifacts. Do not use ablation outputs with different system prompts as
+same-context DPO pairs. See **YourMeow/docs/reliability-observability.md** and the living
+**YourMeow/docs/engineering-lessons.md** for actual results, unresolved failures and trade-offs.
