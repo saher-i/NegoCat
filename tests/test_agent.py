@@ -42,3 +42,13 @@ async def test_litellm_consumer(monkeypatch):
     from negocat.prompts import SYSTEM_PROMPT
 
     assert transport.call_args.kwargs["messages"][0]["content"] == SYSTEM_PROMPT
+
+
+async def test_profiling_is_reusable_by_consumer_without_provider_logic():
+    from yourmeow.inference import ProfilingBackend
+
+    backend = ProfilingBackend(MockBackend())
+    async with NegoCat(backend=backend) as agent:
+        response = await agent.run("A reusable profiling request")
+        assert response.inference_metrics.values["end_to_end_seconds"].value >= 0
+        assert "NegoCat" in response.content

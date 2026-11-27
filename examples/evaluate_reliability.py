@@ -15,7 +15,7 @@ from pathlib import Path
 from time import monotonic
 from urllib.parse import urlparse
 
-from yourmeow import AgentConfig, Message, ModelConfig, ToolDefinition
+from yourmeow import AgentConfig, InferenceOptions, Message, ModelConfig, ToolDefinition
 from yourmeow.backends.litellm import LiteLLMBackend
 from yourmeow.sessions.policy import canonical, fingerprint
 
@@ -175,6 +175,22 @@ def probe(target: str):
         def log_message(self, *args):
             pass
 
+        def do_GET(self):
+            # Capability discovery must reach the same provider as completion requests.
+            if self.path != "/api/v1/models":
+                self.send_error(404)
+                return
+            root = target.rstrip("/").removesuffix("/v1")
+            try:
+                with urllib.request.urlopen(root + self.path, timeout=5) as response:
+                    result = response.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(result)
+            except Exception:  # noqa: BLE001 - sanitized diagnostic boundary
+                self.send_error(502, "Local verification provider unavailable")
+
         def do_POST(self):
             body = self.rfile.read(int(self.headers["Content-Length"]))
             data = json.loads(body)
@@ -189,6 +205,7 @@ def probe(target: str):
                         "temperature",
                         "max_tokens",
                         "stream",
+                        "reasoning_effort",
                     )
                     if k in data
                 }
@@ -255,6 +272,9 @@ async def main(args: argparse.Namespace) -> None:
                         temperature=0,
                         max_tokens=512,
                         request_timeout=60,
+                        inference=InferenceOptions(thinking=args.thinking)
+                        if args.thinking
+                        else None,
                     ),
                 )
                 for case in cases():
@@ -312,6 +332,11 @@ if __name__ == "__main__":
     parser.add_argument("--summarize", action="store_true")
     parser.add_argument("--base-url", default="http://127.0.0.1:1234/v1")
     parser.add_argument("--model", default="liquid/lfm2.5-1.2b")
+    parser.add_argument(
+        "--thinking",
+        choices=("off", "on"),
+        help="Explicit provider-validated inference setting; default preserves server behavior",
+    )
     args = parser.parse_args()
     if args.summarize:
         print(json.dumps(summarize(args.output), indent=2))

@@ -279,3 +279,15 @@ configuration, not a recreation of the old one. Original A–D observations are 
 YourMeow's report artifacts. Do not use ablation outputs with different system prompts as
 same-context DPO pairs. See **YourMeow/docs/reliability-observability.md** and the living
 **YourMeow/docs/engineering-lessons.md** for actual results, unresolved failures and trade-offs.
+
+### Local inference profiling
+
+The reusable profiler belongs to YourMeow; NegoCat does not implement a second connector. See [the framework benchmark report](../YourMeow/docs/inference-benchmark-report.md). To repeat the unchanged 18-case combined prompt/tool regression with an explicit supported setting, use a new output directory containing a copy of the baseline snapshot:
+
+```bash
+.venv/bin/python examples/evaluate_reliability.py \
+  --output /tmp/new-quality-run --experiments A \
+  --model qwen/qwen3.5-9b --thinking off
+```
+
+`--experiments A` captures the current configuration as that new run's baseline; use `D` with the original preserved ablation snapshot to reproduce M4.6 exactly. No registered tools execute in this model-only evaluation. Studio Settings → Thinking mode controls subsequent requests where LM Studio advertises support; provider default remains unchanged.
