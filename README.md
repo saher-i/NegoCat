@@ -385,7 +385,7 @@ python examples/studio.py --no-router                 # preserve configured exec
 python examples/studio.py --planner                   # opt-in advisory Qwen plan
 python examples/studio.py --no-router --planner        # original PlanCat-based Adaptive
 python examples/studio.py --planner --planner-thinking on
-python examples/verify_reasoning_router.py --output /private/tmp/new-reasoning-router-smoke
+# Retired Liquid smoke source: YourMeow/docs/examples/reasoning-router/legacy/
 ```
 
 The verification script uses a fresh temporary database and six executions: four routed turns,
@@ -421,7 +421,7 @@ python examples/studio.py --session-db ~/.yourmeow/sessions.sqlite3
 ```
 
 Keep Arch-Router and Qwen available in LM Studio. Settings → Router model selects the loaded model;
-Router output format should be Named routes for Arch-Router. Run details → Reasoning Router shows
+Routing now uses named-route output exclusively; the old Boolean mode is retired. Run details → Reasoning Router shows
 its selected route, applied executor mode and actual latency. Router failure selects thinking ON;
 explicit `--thinking off` / `--thinking on` skips routing. `--no-router` disables it; `--planner`
 independently enables advisory PlanCat. No tools are executed by routing.

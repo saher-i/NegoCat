@@ -63,7 +63,7 @@ class NegoCat(YourMeow):
         return model.model_copy(update=updates)
 
     @staticmethod
-    def router_config(*, enabled=True, model=None, route_format=None):
+    def router_config(*, enabled=True, model=None):
         """Consumer-owned LM Studio router preset; no local classifier process."""
         from yourmeow.planning import RouterConfig
 
@@ -81,8 +81,7 @@ class NegoCat(YourMeow):
         return RouterConfig(
             enabled=enabled,
             model=model,
-            route_format=route_format
-            or ("named_routes" if model.name == "arch-router-1.5b.gguf" else "boolean"),
+            route_format="named_routes",
         )
 
     @staticmethod
