@@ -4,7 +4,7 @@ import argparse
 import asyncio
 from contextlib import aclosing
 
-from yourmeow import AgentConfig, Message, MockBackend, ModelConfig
+from yourmeow import AgentConfig, InferenceOptions, Message, MockBackend, ModelConfig
 from yourmeow.llm.errors import LLMError
 
 from negocat import NegoCat
@@ -25,16 +25,40 @@ async def chat(args: argparse.Namespace) -> None:
     config = AgentConfig(
         name="NegoCat",
         model=ModelConfig(
-            provider=args.provider, name=args.model, base_url=args.base_url, request_timeout=120
+            provider="mock" if args.mock else args.provider,
+            name=args.model,
+            base_url=args.base_url,
+            inference=InferenceOptions(thinking=args.thinking or "off"),
         ),
     )
     runtime = None
     if args.runtime:
         from yourmeow.runtime.graph import LangGraphRuntime
 
-        runtime = LangGraphRuntime()
+        runtime = LangGraphRuntime(NegoCat.runtime_config(config.model))
     history: list[Message] = []
-    async with NegoCat(config=config, backend=backend, owns_backend=True, runtime=runtime) as agent:
+    planning = (
+        NegoCat.planning_config(
+            enabled=getattr(args, "planner", False)
+            and not (getattr(args, "no_planner", False) or args.mock),
+            router=NegoCat.router_config(
+                enabled=not (getattr(args, "no_router", False) or args.mock),
+            ),
+            reasoning_mode=args.thinking
+            or (
+                "off"
+                if args.mock
+                else "configured"
+                if getattr(args, "no_router", False) and not getattr(args, "planner", False)
+                else "adaptive"
+            ),
+        )
+        if runtime
+        else None
+    )
+    async with NegoCat(
+        config=config, backend=backend, owns_backend=True, runtime=runtime, planning=planning
+    ) as agent:
         while True:
             try:
                 text = input("You> ")
@@ -88,10 +112,14 @@ async def chat(args: argparse.Namespace) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--provider", default="ollama")
-    parser.add_argument("--model", default="qwen3:8b")
+    parser.add_argument("--provider", choices=("lmstudio",), default="lmstudio")
+    parser.add_argument("--model", choices=("qwen/qwen3.5-9b",), default="qwen/qwen3.5-9b")
     parser.add_argument("--base-url")
     parser.add_argument("--mock", action="store_true")
+    parser.add_argument("--thinking", choices=("off", "on"), default=None)
+    parser.add_argument("--no-planner", action="store_true")
+    parser.add_argument("--planner", action="store_true")
+    parser.add_argument("--no-router", action="store_true")
     parser.add_argument("--runtime", action="store_true", help="Execute tools through LangGraph")
     parser.add_argument("--recording", choices=("off", "metadata", "full"), default="off")
     parser.add_argument("--session-db", default="~/.yourmeow/sessions.sqlite3")

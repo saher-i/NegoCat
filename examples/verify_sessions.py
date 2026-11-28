@@ -108,8 +108,8 @@ async def verify(args: argparse.Namespace) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--provider", default="lmstudio")
-    parser.add_argument("--model", default="liquid/lfm2.5-1.2b")
+    parser.add_argument("--provider", choices=("lmstudio",), default="lmstudio")
+    parser.add_argument("--model", choices=("qwen/qwen3.5-9b",), default="qwen/qwen3.5-9b")
     parser.add_argument("--base-url", default="http://127.0.0.1:1234/v1")
     args = parser.parse_args()
     asyncio.run(verify(args))

@@ -80,7 +80,7 @@ async def main() -> None:
         name="NegoCat",
         model=ModelConfig(
             provider="lmstudio",
-            name="liquid/lfm2.5-1.2b",
+            name="qwen/qwen3.5-9b",
             base_url="http://127.0.0.1:1234/v1",
             temperature=0,
             max_tokens=128,
@@ -153,7 +153,7 @@ async def main() -> None:
             update={
                 "model": ModelConfig(
                     provider="lmstudio",
-                    name="liquid/lfm2.5-1.2b",
+                    name="qwen/qwen3.5-9b",
                     base_url=f"http://127.0.0.1:{port}/v1",
                     request_timeout=2,
                 )

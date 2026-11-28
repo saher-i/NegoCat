@@ -331,11 +331,12 @@ if __name__ == "__main__":
     parser.add_argument("--experiments", default="A")
     parser.add_argument("--summarize", action="store_true")
     parser.add_argument("--base-url", default="http://127.0.0.1:1234/v1")
-    parser.add_argument("--model", default="liquid/lfm2.5-1.2b")
+    parser.add_argument("--model", choices=("qwen/qwen3.5-9b",), default="qwen/qwen3.5-9b")
     parser.add_argument(
         "--thinking",
         choices=("off", "on"),
-        help="Explicit provider-validated inference setting; default preserves server behavior",
+        default="off",
+        help="Explicit provider-validated inference setting; NegoCat development default is off",
     )
     args = parser.parse_args()
     if args.summarize:

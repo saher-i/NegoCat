@@ -17,7 +17,7 @@ from yourmeow.sessions.sqlite import SQLiteRepository
 
 
 async def recorded_chat(args: argparse.Namespace) -> None:
-    from yourmeow import AgentConfig, MockBackend, ModelConfig
+    from yourmeow import AgentConfig, InferenceOptions, MockBackend, ModelConfig
     from yourmeow.runtime.graph import LangGraphRuntime
 
     from negocat import NegoCat
@@ -48,13 +48,26 @@ async def recorded_chat(args: argparse.Namespace) -> None:
             provider="mock" if args.mock else args.provider,
             name="echo" if args.mock else args.model,
             base_url=None if args.mock else args.base_url,
-            request_timeout=120,
+            inference=InferenceOptions(thinking=getattr(args, "thinking", None)),
         )
         async with NegoCat(
             config=AgentConfig(name="NegoCat", model=model),
             backend=backend,
-            runtime=LangGraphRuntime(),
+            runtime=LangGraphRuntime(NegoCat.runtime_config(model)),
             owns_backend=True,
+            planning=NegoCat.planning_config(
+                enabled=getattr(args, "planner", False)
+                and not (getattr(args, "no_planner", False) or args.mock),
+                router_enabled=not (getattr(args, "no_router", False) or args.mock),
+                reasoning_mode=getattr(args, "thinking", None)
+                or (
+                    "off"
+                    if args.mock
+                    else "configured"
+                    if getattr(args, "no_router", False) and not getattr(args, "planner", False)
+                    else "adaptive"
+                ),
+            ),
         ) as agent:
             while True:
                 try:
@@ -123,10 +136,14 @@ def main() -> None:
     chat = sub.add_parser("chat")
     chat.add_argument("--session")
     chat.add_argument("--recording", choices=("off", "metadata", "full"), default="off")
-    chat.add_argument("--provider", default="lmstudio")
-    chat.add_argument("--model", default="liquid/lfm2.5-1.2b")
+    chat.add_argument("--provider", choices=("lmstudio",), default="lmstudio")
+    chat.add_argument("--model", choices=("qwen/qwen3.5-9b",), default="qwen/qwen3.5-9b")
     chat.add_argument("--base-url", default="http://127.0.0.1:1234/v1")
     chat.add_argument("--mock", action="store_true")
+    chat.add_argument("--thinking", choices=("off", "on"), default=None)
+    chat.add_argument("--no-planner", action="store_true")
+    chat.add_argument("--planner", action="store_true")
+    chat.add_argument("--no-router", action="store_true")
     args = parser.parse_args()
     try:
         asyncio.run(recorded_chat(args) if args.command == "chat" else inspect(args))

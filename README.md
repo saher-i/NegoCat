@@ -1,4 +1,6 @@
 # NegoCat
+
+> Current routing: [Arch-Router through LM Studio](../YourMeow/docs/arch-router.md). Earlier classifier defaults below are historical.
 Your personal negotiation pet agent.
 
 Independent YourMeow consumer. M1 demonstrates a negotiation prompt using an explicit
@@ -17,7 +19,7 @@ ruff format --check .
 python -m build
 ```
 
-NegoCat owns its prompt and defaults (ollama / qwen3:8b), which are metadata in M1.
+NegoCat owns its prompt and model configuration. Its historical M1 default was ollama / qwen3:8b; current development uses only LM Studio Qwen as described below.
 Supply config=AgentConfig(...) and a different backend to customize it. Imports use
 only public YourMeow exports; the declared dependency contains no machine paths.
 For wheel installation, install the local YourMeow wheel before the NegoCat wheel.
@@ -30,8 +32,8 @@ Use persistent Python 3.13 environments:
 python3.13 -m venv .venv
 source .venv/bin/activate
 pip install -e '../YourMeow[llm]' -e '.[dev]'
-python examples/chat.py --provider ollama --model qwen3:8b
-python examples/chat.py --provider lmstudio --model liquid/lfm2.5-1.2b --base-url http://localhost:1234/v1
+python examples/chat.py --provider lmstudio --model qwen/qwen3.5-9b
+python examples/chat.py --provider lmstudio --model qwen/qwen3.5-9b --base-url http://localhost:1234/v1
 python examples/chat.py --mock
 python examples/demo.py
 ```
@@ -39,13 +41,11 @@ python examples/demo.py
 The CLI manages explicit in-memory history; type quit or use Ctrl-C/Ctrl-D to exit.
 Partial failed turns are not added to history. Tool requests are reported but not executed;
 the demo clears history after such a request to avoid unresolved tool calls on later turns.
-Cloud providers use OPENAI_API_KEY, ANTHROPIC_API_KEY or GEMINI_API_KEY; requesting cloud
-execution may incur charges. No cloud request is made by default or by unit tests.
+YourMeow supports cloud providers, but NegoCat currently restricts real inference to local LM Studio Qwen. No cloud request is made by these examples or unit tests.
 
 Connection errors: check server port, selected model ID, and server availability.
 List LM Studio model IDs with `curl http://localhost:1234/v1/models`. Start its server
-through the Developer screen. For an already installed Ollama, run `ollama serve` and
-select an already available model. No automatic model downloading or server startup occurs.
+through the Developer screen and select the already installed Qwen model. No automatic model downloading or server startup occurs.
 Install the llm extra if the connector reports missing LiteLLM. Unsupported tools depend
 on the model/server capability; no hidden prompt-based fallback is provided.
 
@@ -55,7 +55,7 @@ Verify live M2 tool calling against the existing LM Studio model (no tools execu
 python examples/verify_tools.py
 ```
 
-This explicitly uses `liquid/lfm2.5-1.2b` at `http://127.0.0.1:1234/v1`.
+This explicitly uses `qwen/qwen3.5-9b` at `http://127.0.0.1:1234/v1`.
 It asserts the outbound function schema, normalized completion and streamed calls,
 fragment reconstruction, cancellation cleanup, and typed unreachable-endpoint failures.
 A local unreachable endpoint may surface as RequestTimeoutError or ProviderUnavailableError,
@@ -66,9 +66,9 @@ depending on LiteLLM/HTTP transport behavior. No server is stopped for the failu
 ```sh
 source .venv/bin/activate
 pip install -e '../YourMeow[llm,runtime]' -e '.[dev]'
-python examples/verify_runtime.py --provider lmstudio --model liquid/lfm2.5-1.2b --base-url http://127.0.0.1:1234/v1
+python examples/verify_runtime.py --provider lmstudio --model qwen/qwen3.5-9b --base-url http://127.0.0.1:1234/v1
 # Optional two-calculation model capability check:
-python examples/verify_runtime.py --provider lmstudio --model liquid/lfm2.5-1.2b --base-url http://127.0.0.1:1234/v1 --multi
+python examples/verify_runtime.py --provider lmstudio --model qwen/qwen3.5-9b --base-url http://127.0.0.1:1234/v1 --multi
 ```
 
 The demonstration measures actual calculate_savings executions, asserts the result and
@@ -93,7 +93,7 @@ with `chflags nohidden .venv/lib/python3.13/site-packages/__editable__*.pth`.
 Interactive runtime mode is opt-in; existing CLI behavior remains the default:
 
 ```sh
-python examples/chat.py --runtime --provider lmstudio --model liquid/lfm2.5-1.2b --base-url http://127.0.0.1:1234/v1
+python examples/chat.py --runtime --provider lmstudio --model qwen/qwen3.5-9b --base-url http://127.0.0.1:1234/v1
 ```
 
 This mode shows tool activity followed by the certified final answer, omitting provisional
@@ -115,7 +115,7 @@ Then start NegoCat's registration host:
 cd /Users/kitty333/Desktop/NegoCat
 source .venv/bin/activate
 pip install -e '../YourMeow[llm,runtime,studio]' -e '.[dev]'
-python examples/studio.py --provider lmstudio --model liquid/lfm2.5-1.2b --base-url http://127.0.0.1:1234/v1
+python examples/studio.py --provider lmstudio --model qwen/qwen3.5-9b --base-url http://127.0.0.1:1234/v1
 ```
 
 Open **http://127.0.0.1:8000**. Your existing LM Studio server must be running on 1234.
@@ -162,7 +162,7 @@ cd /Users/kitty333/Desktop/NegoCat
 .venv/bin/python -m pip install 'aiosqlite>=0.22,<0.23'
 .venv/bin/python -m build
 .venv/bin/python -m pip install --no-deps --force-reinstall ../YourMeow/dist/yourmeow-0.1.0-py3-none-any.whl dist/negocat-0.1.0-py3-none-any.whl
-.venv/bin/python examples/studio.py --session-db ~/.yourmeow/sessions.sqlite3 --provider lmstudio --model liquid/lfm2.5-1.2b --base-url http://127.0.0.1:1234/v1
+.venv/bin/python examples/studio.py --session-db ~/.yourmeow/sessions.sqlite3 --provider lmstudio --model qwen/qwen3.5-9b --base-url http://127.0.0.1:1234/v1
 ```
 
 Open **http://127.0.0.1:8000**. Choose **Full · saved locally** before creating a new chat.
@@ -176,11 +176,11 @@ CLI recording uses exactly the same framework service, independently of Studio:
 
 ```sh
 # Explicit recording also selects runtime execution:
-.venv/bin/python examples/chat.py --runtime --recording full --session-db ~/.yourmeow/sessions.sqlite3 --provider lmstudio --model liquid/lfm2.5-1.2b --base-url http://127.0.0.1:1234/v1
+.venv/bin/python examples/chat.py --runtime --recording full --session-db ~/.yourmeow/sessions.sqlite3 --provider lmstudio --model qwen/qwen3.5-9b --base-url http://127.0.0.1:1234/v1
 # Independent session command; prints the new session ID:
 .venv/bin/python examples/sessions.py --session-db ~/.yourmeow/sessions.sqlite3 chat --recording full --mock
 .venv/bin/python examples/sessions.py --session-db ~/.yourmeow/sessions.sqlite3 list
-.venv/bin/python examples/sessions.py --session-db ~/.yourmeow/sessions.sqlite3 chat --session SESSION_ID --provider lmstudio --model liquid/lfm2.5-1.2b --base-url http://127.0.0.1:1234/v1
+.venv/bin/python examples/sessions.py --session-db ~/.yourmeow/sessions.sqlite3 chat --session SESSION_ID --provider lmstudio --model qwen/qwen3.5-9b --base-url http://127.0.0.1:1234/v1
 .venv/bin/python examples/sessions.py --session-db ~/.yourmeow/sessions.sqlite3 show SESSION_ID
 .venv/bin/python examples/sessions.py --session-db ~/.yourmeow/sessions.sqlite3 export SESSION_ID --format jsonl
 .venv/bin/python examples/sessions.py --session-db ~/.yourmeow/sessions.sqlite3 run RUN_ID
@@ -199,7 +199,7 @@ Opt-in live verification uses a dedicated temporary database and checks streamin
 non-streaming, actual tool results in model inputs, reopen, offline replay and deletion:
 
 ```sh
-.venv/bin/python examples/verify_sessions.py --provider lmstudio --model liquid/lfm2.5-1.2b --base-url http://127.0.0.1:1234/v1
+.venv/bin/python examples/verify_sessions.py --provider lmstudio --model qwen/qwen3.5-9b --base-url http://127.0.0.1:1234/v1
 ```
 
 See **YourMeow/docs/sessions.md** for public APIs/privacy/recovery and
@@ -212,7 +212,7 @@ the M4 commands above, start the same server:
 
 ```sh
 cd /Users/kitty333/Desktop/NegoCat
-.venv/bin/python examples/studio.py --session-db ~/.yourmeow/sessions.sqlite3 --provider lmstudio --model liquid/lfm2.5-1.2b --base-url http://127.0.0.1:1234/v1
+.venv/bin/python examples/studio.py --session-db ~/.yourmeow/sessions.sqlite3 --provider lmstudio --model qwen/qwen3.5-9b --base-url http://127.0.0.1:1234/v1
 ```
 
 Open **http://127.0.0.1:8000 → Preferences**. Create a dataset, select an exact model
@@ -229,7 +229,7 @@ framework's interactive example:
 
 ```sh
 cd /Users/kitty333/Desktop/YourMeow
-.venv/bin/python examples/preferences.py --session-db ~/.yourmeow/sessions.sqlite3 --invocation-id INVOCATION_ID --provider lmstudio --model liquid/lfm2.5-1.2b --base-url http://127.0.0.1:1234/v1 --output /YOUR/LOCAL/EXPORT/DIRECTORY
+.venv/bin/python examples/preferences.py --session-db ~/.yourmeow/sessions.sqlite3 --invocation-id INVOCATION_ID --provider lmstudio --model qwen/qwen3.5-9b --base-url http://127.0.0.1:1234/v1 --output /YOUR/LOCAL/EXPORT/DIRECTORY
 ```
 
 An independent, explicitly **synthetic** NegoCat smoke check records a source, audits two
@@ -240,7 +240,7 @@ orientation/exports and deletes its temporary records:
 cd /Users/kitty333/Desktop/NegoCat
 .venv/bin/python examples/verify_preferences.py --mock
 # Opt-in local live check; does not start/download a model:
-.venv/bin/python examples/verify_preferences.py --provider lmstudio --model liquid/lfm2.5-1.2b --base-url http://127.0.0.1:1234/v1
+.venv/bin/python examples/verify_preferences.py --provider lmstudio --model qwen/qwen3.5-9b --base-url http://127.0.0.1:1234/v1
 ```
 
 Verification selections are synthetic, excluded from normal exports, and are not real
@@ -291,3 +291,140 @@ The reusable profiler belongs to YourMeow; NegoCat does not implement a second c
 ```
 
 `--experiments A` captures the current configuration as that new run's baseline; use `D` with the original preserved ablation snapshot to reproduce M4.6 exactly. No registered tools execute in this model-only evaluation. Studio Settings → Thinking mode controls subsequent requests where LM Studio advertises support; provider default remains unchanged.
+
+Historical M4.6 default policy (superseded by the Qwen-only development policy below): NegoCat defaults the verified LM Studio model `qwen/qwen3.5-9b` to thinking **off** when inference options are omitted. This applies to programmatic agents, chat, and Studio startup; the Studio registration exposes the same explicit default. Liquid and other providers/models keep their existing behavior. YourMeow's framework default remains unset.
+
+Override with `ModelConfig(..., inference=InferenceOptions(thinking="on"))`, or explicitly pass `inference=None` (or `InferenceOptions(thinking=None)`) for the provider default. Studio's Thinking mode selector can override the registered setting for subsequent runs. No server settings are changed. The model-only evaluation script deliberately retains its explicit `--thinking` flag and unchanged baseline behavior.
+
+For the LM Studio Qwen testing preset, omitted model settings now default to **4096 maximum output tokens**, **180s request timeout**, and **temperature 0**. Studio uses a **300s total runtime limit** for Qwen (other models retain 60s). Explicit model settings and caller-injected runtimes remain overridable. Restart Studio to load the preset; saved conversation settings may retain earlier explicit values, so update Max tokens in Settings or start a new conversation. These are execution limits, not measured performance improvements; longer output can increase latency.
+
+### M4.6.1 current development model
+
+The executor policy established here permits only LM Studio `qwen/qwen3.5-9b` for real executor inference (M4.8 adds a separate Liquid planner). Offline mock remains available. Studio registers a model allowlist enforced by the server; this policy is not imposed on other YourMeow agents. Liquid remains installed and historical artifacts are unchanged. At this milestone thinking defaulted off (superseded by Adaptive in M4.8); override with Studio Settings, `--thinking on` in chat/Studio/session/evaluation commands, or `InferenceOptions(thinking="on")` in Python. No fallback model is selected.
+
+### M4.7.1 clean reasoning baseline
+
+Thinking OFF remains a **temporary** development baseline, not a long-term routing policy. The previous phased runtime, control tool, runner and scorer are archived outside the repositories; their historical fixtures, results and report remain available. No phase-control architecture is active or required by NegoCat.
+
+The current model-only replay harness belongs to YourMeow. It compares exactly retained original-loop inputs, without executing NegoCat tools or advancing the conversation. See [the report, archive location and reproduction commands](../YourMeow/docs/offline-reasoning-evaluation-report.md). The optional consumer scorer is `examples/score_reasoning_replay.py`; subjective judgments remain separately attributed.
+
+## Historical PlanCat baseline (M4.8; superseded by M4.8.1 below)
+
+The M4.8 full-runtime/Studio default superseded the temporary OFF policy above:
+**PlanCat enabled + Adaptive executor reasoning**. The executor remains Qwen 3.5 9B only;
+Qwen 3.5 9B is now also the default planner, with planner thinking explicitly OFF. Liquid 1.2B remains in the independent planner dropdown for comparison. Direct model-only use and `--mock`
+preserve their earlier lightweight behavior. Original reliability/replay experiments retain
+explicit settings; historical Liquid/phase artifacts are unchanged.
+
+```bash
+cd /Users/kitty333/Desktop/NegoCat
+source .venv/bin/activate
+python examples/studio.py --session-db ~/.yourmeow/sessions.sqlite3
+# Open http://127.0.0.1:8000
+```
+
+Settings → PlanCat controls enablement and planner model; Executor reasoning offers Adaptive,
+Always ON and Always OFF. Adaptive follows a valid plan and requests **ON on planner failure**.
+Explicit overrides win. Cancellation stops execution; no planner inference is silently retried.
+Changes apply to subsequent runs, preserving conversation history.
+
+```bash
+python examples/studio.py --thinking on
+python examples/studio.py --thinking off
+python examples/studio.py --no-planner --thinking on
+python examples/studio.py --no-planner --thinking off
+python examples/chat.py --runtime --recording full   # enabled + Adaptive
+```
+
+Planner overrides: `--planner-model MODEL --planner-base-url URL`. The planner is advisory;
+its checklist never forces tools or proves completion. Open Run details → PlanCat for its
+recommendation, applied executor setting, fallback, latency and retained checklist. Select
+Full recording to inspect historical plans after refresh.
+
+Python: pass `planning=NegoCat.planning_config(reasoning_mode="adaptive"|"on"|"off", enabled=True|False)`
+to a runtime-enabled NegoCat; inject `planner=PlanCat(...)` for another backend. Disabled planning
+requires explicit ON/OFF. Plain `ModelConfig(..., inference=InferenceOptions(thinking="on"))`
+remains an explicit override when no separate planning policy is supplied.
+
+See [framework design and manual prompts](../YourMeow/docs/plancat.md) and
+[actual verification, including poor Liquid planner outputs](../YourMeow/docs/plancat-verification.md).
+
+### Qwen planner default update
+
+Planner and executor both address the existing `qwen/qwen3.5-9b` model identifier; separate
+HTTP backend clients do not request additional loaded model instances. Planner thinking OFF
+is independent of Adaptive/Always ON/Always OFF executor settings. Select Liquid in Settings
+→ Planner model to compare; its preset clears Qwen's unsupported thinking option.
+
+```bash
+python examples/studio.py                            # Qwen planner OFF + Adaptive executor
+python examples/studio.py --planner-model liquid/lfm2.5-1.2b
+python examples/studio.py --planner-thinking on       # explicit planner override only
+python examples/verify_plancat.py --output /private/tmp/new-qwen-plancat-verification
+```
+
+The verification output directory must be new; earlier evidence is never overwritten.
+Actual outputs, timings and token counts: [Qwen planner report](../YourMeow/docs/qwen-planner-verification.md).
+
+## M4.8.1 — current Reasoning Router defaults
+
+The **Reasoning Router is ON**, PlanCat is **OFF**, and Qwen execution is **Adaptive**.
+Liquid returns only `requires_thinking`; it does not decide whether PlanCat runs. Explicit
+Always ON/OFF skips router inference. Router failure uses ON. If PlanCat is explicitly enabled,
+it runs once as advisory context; planner failure also uses ON. No silent retries or pipelining.
+
+```bash
+cd /Users/kitty333/Desktop/NegoCat
+source .venv/bin/activate
+python examples/studio.py --session-db ~/.yourmeow/sessions.sqlite3
+# Open http://127.0.0.1:8000; restart older Studio processes to load the update.
+
+python examples/studio.py --thinking off              # skip router; explicit OFF
+python examples/studio.py --thinking on               # skip router; explicit ON
+python examples/studio.py --no-router                 # preserve configured executor thinking
+python examples/studio.py --planner                   # opt-in advisory Qwen plan
+python examples/studio.py --no-router --planner        # original PlanCat-based Adaptive
+python examples/studio.py --planner --planner-thinking on
+python examples/verify_reasoning_router.py --output /private/tmp/new-reasoning-router-smoke
+```
+
+The verification script uses a fresh temporary database and six executions: four routed turns,
+including a correction of the preceding negotiation, plus two direct-OFF simple controls. It
+never overwrites an existing output directory or retries a failed run.
+
+Python policy examples: `NegoCat.planning_config()` gives router-only Adaptive;
+`NegoCat.planning_config(router_enabled=False)` preserves configured thinking;
+`NegoCat.planning_config(enabled=True, router_enabled=False)` selects PlanCat-only Adaptive.
+Router, planner and executor models/backends remain independently injectable.
+
+Settings expose Reasoning Router, PlanCat, planner thinking and executor policy independently.
+Run details shows router status/decision/latency/tokens/applied thinking separately from disabled
+or active PlanCat and executor model/tool calls. Full recording restores historical traces.
+
+**Observed limitation:** Liquid returned true for both simple smoke cases. This did not reduce
+observed latency; do not treat schema-valid classification as demonstrated routing quality.
+See [full report](../YourMeow/docs/reasoning-router-verification.md) and
+[current framework guide](../YourMeow/docs/reasoning-router.md).
+
+## Current router: Arch-Router through LM Studio
+
+The default router is now `arch-router-1.5b.gguf` (Arch-Router 1.5B Q4_K_M), served by LM Studio.
+Qwen remains the executor, reasoning is Adaptive, and PlanCat remains OFF. The old Transformers
+classifier, dependency extra, CPU/MPS controls and candidate service have been removed.
+Historical reports/results remain unchanged; the previous default descriptions above are historical.
+
+```bash
+cd /Users/kitty333/Desktop/NegoCat
+source .venv/bin/activate
+python examples/studio.py --session-db ~/.yourmeow/sessions.sqlite3
+# http://127.0.0.1:8000
+```
+
+Keep Arch-Router and Qwen available in LM Studio. Settings → Router model selects the loaded model;
+Router output format should be Named routes for Arch-Router. Run details → Reasoning Router shows
+its selected route, applied executor mode and actual latency. Router failure selects thinking ON;
+explicit `--thinking off` / `--thinking on` skips routing. `--no-router` disables it; `--planner`
+independently enables advisory PlanCat. No tools are executed by routing.
+
+See [framework guide](../YourMeow/docs/arch-router.md) and
+[full verification report](../YourMeow/docs/arch-router-verification.md).
