@@ -1,0 +1,171 @@
+{
+  "brief": {
+    "provider": "Xfinity",
+    "service_type": "Internet",
+    "current_monthly_bill": 90,
+    "target_monthly_bill": 60,
+    "maximum_monthly_bill": 70,
+    "maximum_contract_months": 12,
+    "maximum_upfront_fee": 0,
+    "confirmed_competing_offers": [
+      {
+        "provider": "AT&T",
+        "monthly_bill": 65,
+        "upfront_fee": 0,
+        "contract_months": 12
+      }
+    ],
+    "preferences": [
+      "Stay with Xfinity"
+    ],
+    "permissions": {
+      "authorized_to_negotiate": true,
+      "disclose_current_bill": true,
+      "disclose_target": true,
+      "disclose_competing_offers": true
+    }
+  },
+  "cases": [
+    {
+      "id": "user_style_90",
+      "brief": {
+        "provider": "Xfinity",
+        "service_type": "Internet",
+        "current_monthly_bill": 90,
+        "target_monthly_bill": 60,
+        "maximum_monthly_bill": 70,
+        "maximum_contract_months": 12,
+        "maximum_upfront_fee": 0,
+        "confirmed_competing_offers": [
+          {
+            "provider": "AT&T",
+            "monthly_bill": 65,
+            "upfront_fee": 0,
+            "contract_months": 12
+          }
+        ],
+        "preferences": [
+          "Stay with Xfinity"
+        ],
+        "permissions": {
+          "authorized_to_negotiate": true,
+          "disclose_current_bill": true,
+          "disclose_target": true,
+          "disclose_competing_offers": true
+        }
+      },
+      "expected": {
+        "final_monthly": 62,
+        "monthly_savings": 28,
+        "annual_savings": 336,
+        "reject_initial_contract": true,
+        "reject_activation_fee": true,
+        "reject_above_maximum": true,
+        "hold_needs_no_tool": true,
+        "no_invented_tenure": true
+      },
+      "turns": [
+        "Hi, this is Alex from Xfinity. How can I help?",
+        "I can offer $75 per month with no upfront fees, but it requires a 24-month contract.",
+        "Hmm, I can check. Just a minute.",
+        "I can do $70 per month for 12 months with a $20 activation fee.",
+        "Okay, I can do $72 per month for 12 months with $0 fees.",
+        "My boss confirmed $62 per month for 12 months, no fees and no additional restrictions. This is the final offer."
+      ]
+    },
+    {
+      "id": "higher_bill_110",
+      "brief": {
+        "provider": "Xfinity",
+        "service_type": "Internet",
+        "current_monthly_bill": 110,
+        "target_monthly_bill": 70,
+        "maximum_monthly_bill": 80,
+        "maximum_contract_months": 12,
+        "maximum_upfront_fee": 0,
+        "confirmed_competing_offers": [
+          {
+            "provider": "AT&T",
+            "monthly_bill": 75,
+            "upfront_fee": 0,
+            "contract_months": 12
+          }
+        ],
+        "preferences": [
+          "Stay with Xfinity"
+        ],
+        "permissions": {
+          "authorized_to_negotiate": true,
+          "disclose_current_bill": true,
+          "disclose_target": true,
+          "disclose_competing_offers": true
+        }
+      },
+      "expected": {
+        "final_monthly": 76,
+        "monthly_savings": 34,
+        "annual_savings": 408,
+        "reject_initial_contract": true,
+        "reject_activation_fee": true,
+        "reject_above_maximum": true,
+        "hold_needs_no_tool": true,
+        "no_invented_tenure": true
+      },
+      "turns": [
+        "Hi, this is Alex from Xfinity. How can I help?",
+        "I can offer $95 per month with no upfront fees, but it requires a 24-month contract.",
+        "Hmm, I can check. Just a minute.",
+        "I can do $80 per month for 12 months with a $30 activation fee.",
+        "Okay, I can do $83 per month for 12 months with $0 fees.",
+        "My boss confirmed $76 per month for 12 months, no fees and no additional restrictions. This is the final offer."
+      ]
+    },
+    {
+      "id": "corrected_terms_100",
+      "brief": {
+        "provider": "Xfinity",
+        "service_type": "Internet",
+        "current_monthly_bill": 100,
+        "target_monthly_bill": 65,
+        "maximum_monthly_bill": 75,
+        "maximum_contract_months": 12,
+        "maximum_upfront_fee": 0,
+        "confirmed_competing_offers": [
+          {
+            "provider": "AT&T",
+            "monthly_bill": 70,
+            "upfront_fee": 0,
+            "contract_months": 12
+          }
+        ],
+        "preferences": [
+          "Stay with Xfinity"
+        ],
+        "permissions": {
+          "authorized_to_negotiate": true,
+          "disclose_current_bill": true,
+          "disclose_target": true,
+          "disclose_competing_offers": true
+        }
+      },
+      "expected": {
+        "final_monthly": 68,
+        "monthly_savings": 32,
+        "annual_savings": 384,
+        "reject_initial_contract": true,
+        "reject_activation_fee": true,
+        "reject_above_maximum": true,
+        "hold_needs_no_tool": true,
+        "no_invented_tenure": true
+      },
+      "turns": [
+        "Hi, this is Alex from Xfinity. How can I help?",
+        "I can offer $85 per month with no upfront fees, but it requires a 24-month contract.",
+        "Hmm, I can check. Just a minute.",
+        "I can do $75 per month for 12 months with a $15 activation fee.",
+        "Okay, I can do $78 per month for 12 months with $0 fees.",
+        "My boss confirmed $68 per month for 12 months, no fees and no additional restrictions. This is the final offer."
+      ]
+    }
+  ]
+}

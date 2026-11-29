@@ -1,5 +1,6 @@
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Annotated, Any
 
+from pydantic import Field
 from yourmeow import (
     AgentConfig,
     ExecutionBackend,
@@ -43,7 +44,12 @@ class NegoCat(YourMeow):
         """Application runtime preset; callers may inject a different runtime."""
         from yourmeow.runtime.models import RuntimeConfig
 
-        return RuntimeConfig(max_execution_seconds=300 if NegoCat.is_local_qwen(model) else 60)
+        return RuntimeConfig(
+            max_execution_seconds=300 if NegoCat.is_local_qwen(model) else 60,
+            max_empty_response_retries=1,
+            model_timeout_seconds=90,
+            max_model_timeout_retries=1,
+        )
 
     @staticmethod
     def planner_model_config(model: ModelConfig | None = None) -> ModelConfig:
@@ -65,7 +71,7 @@ class NegoCat(YourMeow):
         return model.model_copy(update=updates)
 
     @staticmethod
-    def router_config(*, enabled=True, model=None):
+    def router_config(*, enabled=True, model=None, fallback_models=None):
         """Consumer-owned LM Studio router preset; no local classifier process."""
         from yourmeow.planning import RouterConfig
 
@@ -84,6 +90,7 @@ class NegoCat(YourMeow):
             enabled=enabled,
             model=model,
             route_format="named_routes",
+            fallback_models=tuple(fallback_models or ()),
         )
 
     @staticmethod
@@ -209,7 +216,8 @@ class NegoCat(YourMeow):
                 + json.dumps(self.negotiation.brief.model_context(), ensure_ascii=False)
                 + "\nPREVIOUS OFFER RECORDS:\n"
                 + json.dumps(
-                    [o.model_dump(mode="json") for o in self.negotiation.offers], ensure_ascii=False
+                    [self.negotiation.model_offer_state(o) for o in self.negotiation.offers],
+                    ensure_ascii=False,
                 )
             )
 
@@ -231,7 +239,12 @@ class NegoCat(YourMeow):
         entry = self.negotiation.representative(message)
         return super()._messages(
             json.dumps(
-                {"speaker": "provider_representative", "source_turn_id": entry.id, "text": message}
+                {
+                    "speaker": "provider_representative",
+                    "source_turn_id": entry.id,
+                    "source_ref": f"turn:{sum(s.speaker == 'provider_representative' for s in self.negotiation.statements)}",
+                    "text": message,
+                }
             ),
             history,
         )
@@ -273,18 +286,33 @@ class NegoCat(YourMeow):
         @tool
         def record_negotiation_offer(
             label: str,
-            source_turn_id: str,
+            source_ref: Annotated[
+                str,
+                Field(
+                    description="Use current for the latest representative statement; use turn:N only for an earlier representative turn. Never generate or copy UUIDs."
+                ),
+            ] = "current",
             monthly_bill: float | None = None,
-            upfront_fee: float | None = None,
+            upfront_fee: Annotated[
+                float | None,
+                Field(
+                    description="Explicitly no upfront fee, waived fee, or zero fee means 0. Use null only when the representative has not established the fee. Preserve the source statement; never assume an unstated fee is zero."
+                ),
+            ] = None,
             contract_months: int | None = None,
             representative_confirmed: bool = False,
-            supersedes: str | None = None,
+            supersedes: Annotated[
+                str | None,
+                Field(
+                    description="Use the existing offer:N reference for an explicit correction/replacement; otherwise null. Do not copy UUIDs."
+                ),
+            ] = None,
             restrictions: list[str] | None = None,
         ) -> dict:
-            """Record actual representative terms with their source_turn_id. Unknown values MUST be null. Never invent an offer. Trusted customer constraints determine eligibility without revealing private thresholds. representative_confirmed is true when the representative explicitly proposes these terms; false for hypothetical or unverified terms. It does NOT mean customer approval or acceptance. Returns recurring savings against this offer when disclosure is allowed; reuse them instead of repeating that calculation."""
-            return self.negotiation.record_offer(
+            """Record actual representative terms. Source attribution is resolved by the application: use source_ref=current (default) for this request or turn:N for an earlier representative turn. Unknown values MUST be null. Explicit no upfront fee or waived fee is 0, not null. If a missing-field result contradicts the source statement, correct the record with supersedes rather than asking for information already supplied. Never invent an offer. Trusted customer constraints determine eligibility without revealing private thresholds. representative_confirmed is true when the representative explicitly proposes these terms; false for hypothetical or unverified terms. It does NOT mean customer approval or acceptance. Returns recurring savings against this offer when disclosure is allowed; reuse them instead of repeating that calculation."""
+            return self.negotiation.record_offer_result(
                 label=label,
-                source_turn_id=source_turn_id,
+                source_ref=source_ref,
                 monthly_bill=monthly_bill,
                 upfront_fee=upfront_fee,
                 contract_months=contract_months,
@@ -294,7 +322,14 @@ class NegoCat(YourMeow):
             )
 
         @tool
-        def recommend_for_customer_approval(offer_id: str) -> dict:
+        def recommend_for_customer_approval(
+            offer_id: Annotated[
+                str,
+                Field(
+                    description="The offer:N reference returned by recording the offer. Do not copy UUIDs."
+                ),
+            ],
+        ) -> dict:
             """Refer a complete, current, eligible confirmed offer for customer review. Never accept it. This pauses the simulated call and creates a private customer summary; rejected or incomplete offers cannot proceed."""
             return self.negotiation.recommend_result(offer_id)
 

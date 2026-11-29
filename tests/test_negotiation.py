@@ -176,7 +176,7 @@ class SimulationBackend(MockBackend):
         state = self.agent.negotiation
         if i == 0:
             return AgentResponse(
-                content="Hello, I am NegoCat, an agent acting for the customer. Could we discuss retention discounts?"
+                content="Hello, I would like to discuss retention discounts for my service."
             )
         if request["messages"][-1].role != "tool":
             vals = [
@@ -194,7 +194,7 @@ class SimulationBackend(MockBackend):
                         name="record_negotiation_offer",
                         arguments={
                             "label": f"Offer {i}",
-                            "source_turn_id": envelope["source_turn_id"],
+                            "source_ref": "current",
                             "representative_confirmed": True,
                             **vals,
                         },
@@ -213,7 +213,7 @@ class SimulationBackend(MockBackend):
                 ),
             )
         return AgentResponse(
-            content="Thank you. That needs customer review before any agreement."
+            content="Thank you. Please give me a moment to review those terms."
             if i == 4
             else "Could you improve the rate and clarify the complete fees and contract terms?"
         )
@@ -422,4 +422,148 @@ def test_model_tool_schema_separates_representative_confirmation_from_approval()
     record = next(t for t in definitions if t.name == "record_negotiation_offer")
     assert "representative_confirmed" in record.input_schema["properties"]
     assert "confirmed" not in record.input_schema["properties"]
+    assert "source_turn_id" not in record.input_schema["properties"]
+    assert record.input_schema["properties"]["source_ref"]["default"] == "current"
     assert "customer approval" in record.description
+
+
+def test_negotiator_first_person_tactics_and_private_approval_instructions():
+    from negocat.prompts import NEGOTIATOR_PROMPT, SYSTEM_PROMPT
+
+    assert "customer's first person" in NEGOTIATOR_PROMPT
+    for technique in ("tactical empathy", "mirror", "calibrated", "no-oriented"):
+        assert technique in NEGOTIATOR_PROMPT
+    assert "private customer approval control" in NEGOTIATOR_PROMPT
+    assert "Never invent" in NEGOTIATOR_PROMPT
+    assert "role-playing" not in SYSTEM_PROMPT  # Advisor persona remains unchanged.
+    s = active()
+    source = s.representative("Confirmed complete offer")
+    offer = s.record_offer(
+        label="Offer",
+        source_turn_id=source.id,
+        monthly_bill=62,
+        upfront_fee=0,
+        contract_months=12,
+        confirmed=True,
+    )
+    result = s.recommend(offer["id"])
+    assert "give me a moment" in result["representative_message"]
+    s.control("approve", {"offer_id": offer["id"]})
+    assert s.approval_confirmation.text.startswith("I have reviewed and approved")
+    assert "I accept" in s.approval_confirmation.text
+    assert "simulation only" in s.approval_confirmation.text
+    assert "my customer" not in s.approval_confirmation.text.lower()
+
+
+def test_fee_field_guidance_and_incomplete_record_correction():
+    from yourmeow.tools import ToolRegistry
+
+    agent = NegoCat(
+        backend=SimulationBackend(),
+        runtime=LangGraphRuntime(),
+        mode="negotiator",
+        negotiation=active(),
+    )
+    definitions = ToolRegistry(agent.get_tools()).definitions()
+    record = next(t for t in definitions if t.name == "record_negotiation_offer")
+    description = record.input_schema["properties"]["upfront_fee"]["description"]
+    assert "means 0" in description and "null only" in description
+    s = agent.negotiation
+    source = s.representative("$62 per month, no upfront fees, 12 months, confirmed.")
+    args = {
+        "label": "Offer",
+        "source_turn_id": source.id,
+        "monthly_bill": 62,
+        "contract_months": 12,
+        "confirmed": True,
+    }
+    incomplete = s.record_offer(**args, upfront_fee=None)
+    assert incomplete["upfront_fee"] is None
+    assert "missing_upfront_fee" in incomplete["reasons"]
+    assert s.recommend_result(incomplete["id"])["code"] == "offer_not_eligible"
+    corrected = s.record_offer(**args, upfront_fee=0, supersedes=incomplete["id"])
+    assert s.offers[-2].status == "superseded"
+    assert corrected["eligibility"] == "eligible" and corrected["upfront_fee"] == 0
+    assert corrected["source_turn_id"] == source.id
+    assert s.recommend_result(corrected["id"])["status"] == "awaiting_customer_approval"
+    assert not s.customer_approval
+
+
+def test_sources_are_bound_by_application_and_survive_restoration():
+    s = active()
+    first = s.representative("First offer")
+    second = s.representative("Second offer")
+    data = {
+        "label": "Offer",
+        "monthly_bill": 62,
+        "upfront_fee": 0,
+        "contract_months": 12,
+        "confirmed": True,
+    }
+    s.record_offer_result(**data)
+    assert s.offers[-1].source_turn_id == second.id
+    s.record_offer_result(source_ref="turn:1", **data)
+    assert s.offers[-1].source_turn_id == first.id
+    before = len(s.offers)
+    assert (
+        s.record_offer_result(source_ref="invented-id", **data)["code"]
+        == "invalid_source_reference"
+    )
+    assert len(s.offers) == before
+    restored = NegotiationState.model_validate(s.model_dump(mode="json"))
+    assert restored.resolve_source("turn:2") == second.id
+    other = active()
+    assert other.record_offer_result(**data)["code"] == "invalid_source_reference"
+
+
+def test_offer_references_correction_and_approval_do_not_require_uuid_copying():
+    s = active()
+    s.representative("First offer")
+    first = s.record_offer_result(
+        label="First", monthly_bill=75, upfront_fee=0, contract_months=24, confirmed=True
+    )
+    assert first["offer_ref"] == "offer:1"
+    s.representative("Corrected offer")
+    second = s.record_offer_result(
+        label="Correction",
+        monthly_bill=62,
+        upfront_fee=0,
+        contract_months=12,
+        confirmed=True,
+        supersedes="offer:1",
+    )
+    assert second["offer_ref"] == "offer:2"
+    assert s.offers[-1].supersedes == s.offers[-2].id
+    assert s.resolve_offer("offer:2") == s.offers[-1].id
+    assert s.recommend_result("offer:99")["code"] == "invalid_offer_reference"
+    result = s.recommend_result("offer:2")
+    assert result["status"] == "awaiting_customer_approval"
+    assert result["representative_message"] == "Please give me a moment to review these terms."
+    assert "Then wait" not in result["representative_message"]
+
+
+def test_model_offer_feedback_separates_recording_eligibility_and_total_cost():
+    s = active()
+    s.representative("$70 per month plus $20 fee, 12 months")
+    first = s.record_offer_result(
+        label="First", monthly_bill=70, upfront_fee=20, contract_months=12, confirmed=True
+    )
+    assert first["recording_status"] == "recorded"
+    assert not first["assessment"]["can_recommend"]
+    assert first["costs"]["first_year_cost"] == 860
+    s.representative("$72 per month, zero fee, 12 months")
+    second = s.record_offer_result(
+        label="Next", monthly_bill=72, upfront_fee=0, contract_months=12, confirmed=True
+    )
+    assert second["costs"]["first_year_cost"] == 864
+    assert second["comparison_to_previous"]["first_year_cost_change"] == 4
+    assert second["assessment"]["next_actions"] == ["negotiate_lower_monthly_price"]
+    assert "id" not in second and "source_turn_id" not in second
+    s.brief.permissions.disclose_current_bill = False
+    hidden = s.model_offer_view(s.offers[-1])
+    assert "current_monthly_bill" not in hidden["costs"]
+    assert "first_year_savings" not in hidden["costs"]
+    s.offers[-1].upfront_fee = None
+    unknown = s.model_offer_view(s.offers[-1])
+    assert "first_year_cost" not in unknown["costs"]
+    assert "comparison_to_previous" not in unknown

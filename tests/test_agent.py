@@ -253,5 +253,13 @@ def test_studio_mlxserve_executor_preserves_existing_lmstudio_router_default(mon
     assert registration.planning.reasoning_mode == "adaptive"
     assert not registration.planning.enabled
     assert registration.planning.router.enabled
+    assert not registration.planning.router.fallback_models
     assert registration.planning.router.model.provider == "lmstudio"
     assert str(registration.planning.router.model.base_url) == "http://127.0.0.1:1234/v1"
+
+
+def test_router_has_no_secondary_by_default():
+    cfg = NegoCat.router_config()
+    assert cfg.model.provider == "lmstudio"
+    assert not cfg.fallback_models
+    assert not NegoCat.router_config(fallback_models=[]).fallback_models

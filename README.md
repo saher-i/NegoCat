@@ -504,3 +504,99 @@ instructions. Repeating a rejected recommendation against unchanged state return
 offer before recommendation. These are domain results (`success: false`, `retryable: false`)
 inside the tool output, distinct from transport/executor failure. They cannot force the model
 to ask the right question, and do not automatically confirm an offer or approve it for the customer.
+
+### First-person Negotiator simulation
+
+Negotiator Mode now role-plays the customer in first person (`I`, `my bill`) rather than
+introducing a separate agent. This applies only to the text simulation, not identity verification
+or real account actions. Advisor Mode is unchanged. It uses concise, selective Voss-inspired
+empathy, tentative labels, mirrors and calibrated questions rather than a fixed script.
+The private approval gate remains: the spoken turn asks for a moment to review; approval
+then records a first-person, explicitly simulation-only acceptance of the exact reviewed terms.
+These prompt instructions do not guarantee improved negotiation outcomes.
+
+Technique reference: [Black Swan Group — negotiating contracts](https://www.blackswanltd.com/never-split-the-difference-negotiating-contracts).
+
+Router fallback: NegoCat uses Arch-Router through LM Studio. If routing fails,
+Adaptive execution falls directly back to thinking ON; Qwen is not called as a secondary router.
+Explicit Always ON/OFF bypasses routing. No inference-server settings or residency policies change.
+
+Offer fee recording distinguishes explicit no/waived fees (`0`) from genuinely unknown fees
+(`null`). Negotiator instructions require checking the source statement and correcting a
+mistaken record with `supersedes` before asking for facts already supplied. Spoken responses
+should not expose internal bookkeeping. Validation remains strict; no automatic null-to-zero
+conversion occurs. These are prompt/schema descriptions, not guaranteed semantic grounding.
+
+NegoCat permits one same-settings model retry per user turn for an empty completion whose
+reported output usage exhausted its token budget. Thinking mode and context remain unchanged.
+Run details records both invocations and the retry event. There is no tool retry, no automatic
+budget increase, and no new deadline; repeated failure ends the run. Generic framework users
+can configure `RuntimeConfig.max_empty_response_retries` (default zero).
+
+### Trusted source references in Negotiator tools
+
+The model-facing `record_negotiation_offer` uses `source_ref="current"` by default, or a
+`turn:N` reference for a prior representative statement. NegoCat resolves this reference to
+the actual persisted statement UUID; the model no longer copies UUIDs for source attribution.
+References are session-local, numbered only over representative statements, and stable when
+restored. Unknown references are rejected with `invalid_source_reference` without changing offers.
+Historical `source_turn_id` fields remain unchanged in stored offers and exports.
+
+Offer tools also return stable session-local `offer:N` references. Use these for `supersedes`
+and approval recommendations; the application resolves them to stored UUIDs. Exact historical
+UUIDs remain readable, but malformed references are rejected rather than repaired. Approval
+results separate `representative_message` from private control instructions.
+
+Run the three synthetic local-model scenarios (temporary database, no external actions):
+
+```bash
+python examples/verify_negotiation_sources.py --output /tmp/negocat-source-check-new
+```
+
+Each output directory must be new. These checks use the local MLX Serve executor and the
+configured Adaptive router policy; unavailable Arch-Router falls directly to thinking ON.
+
+### Longer negotiation latency measurements
+
+Three fixed six-turn scenarios (greeting, offer, hold, fee negotiation, above-budget fee waiver,
+final offer) can be profiled with streaming and existing opt-in memory sampling:
+
+```bash
+python examples/verify_negotiation_sources.py \
+  --fixtures examples/fixtures/negotiation-timeouts-v1.json \
+  --stream --memory --output /tmp/negocat-timeout-profile-new
+python examples/summarize_negotiation_timeouts.py /tmp/negocat-timeout-profile-new
+```
+
+Use a fresh output directory. These runs may take many minutes with thinking ON. They preserve
+actual outputs, budget retries and deadline failures; a failed turn stops that scenario rather
+than silently retrying it manually or pretending subsequent final-offer turns were tested.
+The database is temporary and separate from normal Studio sessions. No timeout presets are changed.
+
+### Current executor deadline and offer feedback
+
+NegoCat provisionally uses a **90-second total executor-call deadline**, independent of the
+backend request timeout (180s) and whole-turn deadline (300s). A timeout may trigger **one** retry
+with the same model, thinking mode, messages and token budget. Timeout and empty-budget recovery
+share this one allowance per user turn. A second failure ends the run; a retry is skipped when
+insufficient overall time remains. User cancellation never triggers recovery. Configure these
+through `RuntimeConfig.model_timeout_seconds`, `max_model_timeout_retries`, and the existing
+`max_empty_response_retries`; defaults in the generic framework remain disabled.
+
+Model-facing offer feedback now distinguishes recording_status from assessment.eligibility,
+violations, can_recommend and next_actions. Deterministic cost figures separate the current bill,
+quoted monthly price, recurring savings, twelve-month cost including known upfront fees, and net
+savings. Comparisons explicitly identify cost increases versus the previous recorded offer.
+Twelve-month projections are not full-contract liability calculations or confirmation of unknown
+fees. Private maxima remain outside model context; full records and UUIDs remain in session state.
+
+For a fresh streaming comparison using the same fixed scenarios:
+
+```bash
+python examples/verify_negotiation_sources.py \
+  --fixtures examples/fixtures/negotiation-timeouts-v1.json \
+  --stream --memory --continue-after-failure --output /tmp/negocat-feedback-profile-new
+```
+
+The continue flag sends the next predefined representative statement after a failed turn; it does
+not silently retry that input. Historical baseline data is never overwritten.
