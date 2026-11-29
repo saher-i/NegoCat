@@ -1,5 +1,7 @@
 """Customer-owned text simulation state. No external actions or inference loop."""
 
+import hashlib
+import json
 from datetime import UTC, datetime
 from typing import Literal
 from uuid import uuid4
@@ -112,6 +114,12 @@ class TrackedOffer(Record):
     reasons: list[str] = Field(default_factory=list)
 
 
+class RecommendationRejected(ValueError):
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+
+
 class NegotiationState(Record):
     schema_version: str = "1.0"
     status: Literal[
@@ -127,6 +135,9 @@ class NegotiationState(Record):
     offers: list[TrackedOffer] = Field(default_factory=list)
     statements: list[Statement] = Field(default_factory=list)
     recommended_offer_id: str | None = None
+    approval_confirmation: Statement | None = None
+    approved_offer: dict | None = None
+    rejected_recommendations: dict[str, str] = Field(default_factory=dict)
     customer_approval: bool = False
     summary: dict | None = None
 
@@ -160,8 +171,38 @@ class NegotiationState(Record):
         if action == "start":
             self.status = "active"
         elif action == "approve":
+            offer = next((o for o in self.offers if o.id == self.recommended_offer_id), None)
+            if (
+                offer is None
+                or payload.get("offer_id", self.recommended_offer_id) != self.recommended_offer_id
+                or offer.status != "recommended_for_customer_approval"
+                or self.assess(offer)[0] != "eligible"
+                or self.summary is None
+                or any(
+                    self.summary.get(k) != getattr(offer, k)
+                    for k in ("monthly_bill", "upfront_fee", "contract_months")
+                )
+                or self.summary.get("known_restrictions") != offer.restrictions
+            ):
+                raise ValueError("The reviewed offer changed; fresh customer review is required")
+            self.approved_offer = offer.model_dump(mode="json")
+            text = (
+                f"My customer has approved ${offer.monthly_bill:g} per month, "
+                f"${offer.upfront_fee:g} in upfront fees, and a {offer.contract_months}-month contract. "
+            )
+            if offer.restrictions:
+                text += "The approved restrictions are: " + "; ".join(offer.restrictions) + ". "
+            text += "We accept those terms in this simulation only; no real agreement or account change is authorized."
             self.customer_approval = True
+            self.statements.append(
+                Statement(
+                    speaker="customer", text=f"Customer approved offer {offer.id}. Simulation only."
+                )
+            )
+            self.approval_confirmation = Statement(speaker="negocat", text=text)
+            self.statements.append(self.approval_confirmation)
             self.status = "completed"
+            return
         elif action == "continue":
             self.recommended_offer_id = None
             self.summary = None
@@ -260,20 +301,77 @@ class NegotiationState(Record):
         if previous:
             previous.status = "superseded"
         self.offers.append(offer)
-        return offer.model_dump(mode="json")
+        result = offer.model_dump(mode="json")
+        if (
+            self.brief.permissions.disclose_current_bill
+            and self.brief.current_monthly_bill is not None
+            and offer.monthly_bill is not None
+        ):
+            result["recurring_savings"] = calculate_savings.function(
+                current_bill=self.brief.current_monthly_bill, target_bill=offer.monthly_bill
+            )
+            result["savings_basis"] = "recorded_offer" if offer.confirmed else "proposed_offer"
+        return result
+
+    def recommend_result(self, offer_id):
+        """Model-facing domain result; unchanged rejected offers cannot be resubmitted."""
+        offer = next((o for o in self.offers if o.id == offer_id), None)
+        fingerprint = hashlib.sha256(
+            json.dumps(
+                {
+                    "status": self.status,
+                    "offer": offer.model_dump(mode="json") if offer else None,
+                    "brief": self.brief.model_dump(mode="json") if self.brief else None,
+                },
+                sort_keys=True,
+            ).encode()
+        ).hexdigest()
+        if self.rejected_recommendations.get(offer_id) == fingerprint:
+            return {
+                "success": False,
+                "code": "unchanged_recommendation_blocked",
+                "offer_id": offer_id,
+                "retryable": False,
+                "message": "This unchanged offer was already rejected for customer review. Correct the recorded offer or ask for clarification; do not repeat this request.",
+            }
+        try:
+            return self.recommend(offer_id)
+        except RecommendationRejected as error:
+            self.rejected_recommendations[offer_id] = fingerprint
+            return {
+                "success": False,
+                "code": error.code,
+                "offer_id": offer_id,
+                "retryable": False,
+                "message": str(error),
+            }
 
     def recommend(self, offer_id):
         offer = next((o for o in self.offers if o.id == offer_id), None)
-        if (
-            self.status != "active"
-            or offer is None
-            or offer.status in ("superseded", "rejected")
-            or not offer.confirmed
-        ):
-            raise ValueError("A current confirmed offer is required")
+        if self.status != "active":
+            raise RecommendationRejected(
+                "negotiation_not_active", "Customer review requires an active negotiation."
+            )
+        if offer is None:
+            raise RecommendationRejected(
+                "offer_not_found", "Use the ID returned by recording the offer."
+            )
+        if offer.status in ("superseded", "rejected"):
+            raise RecommendationRejected(
+                "offer_not_current",
+                "Use a current eligible offer, not a rejected or superseded one.",
+            )
+        if not offer.confirmed:
+            raise RecommendationRejected(
+                "offer_not_confirmed",
+                "Representative confirmation is required before customer review. Record the explicitly proposed terms with representative_confirmed=true, superseding this record; otherwise ask for clarification. Do not invent confirmation.",
+            )
         eligibility, _reasons = self.assess(offer)
         if eligibility != "eligible":
-            raise ValueError("Offer is incomplete or violates hard constraints")
+            raise RecommendationRejected(
+                "offer_not_eligible",
+                "Offer is incomplete or violates hard constraints. Clarify missing terms or negotiate an eligible offer.",
+            )
         offer.status = "recommended_for_customer_approval"
         self.recommended_offer_id = offer.id
         savings = (
@@ -302,5 +400,5 @@ class NegotiationState(Record):
         return {
             "status": self.status,
             "offer_id": offer.id,
-            "instruction": "Do not accept. Tell the representative this requires customer review; then wait.",
+            "instruction": "Do not accept. Tell the representative: Please hold while I confirm these terms with my customer. Then wait.",
         }

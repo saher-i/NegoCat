@@ -81,6 +81,11 @@ class NegotiationInteraction:
                 actions.append(
                     {
                         "id": action,
+                        **(
+                            {"payload": {"offer_id": current.recommended_offer_id}}
+                            if action == "approve"
+                            else {}
+                        ),
                         "label": label,
                         **(
                             {
@@ -127,5 +132,10 @@ class NegotiationInteraction:
             "records_title": "Offers discussed",
             "records": [o.model_dump(mode="json") for o in current.offers],
             "summary": current.summary,
+            "public_messages": (
+                [current.approval_confirmation.model_dump(mode="json")]
+                if current.approval_confirmation
+                else []
+            ),
             "actions": actions,
         }

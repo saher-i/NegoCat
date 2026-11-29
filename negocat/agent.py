@@ -277,18 +277,18 @@ class NegoCat(YourMeow):
             monthly_bill: float | None = None,
             upfront_fee: float | None = None,
             contract_months: int | None = None,
-            confirmed: bool = False,
+            representative_confirmed: bool = False,
             supersedes: str | None = None,
             restrictions: list[str] | None = None,
         ) -> dict:
-            """Record actual representative terms with their source_turn_id. Unknown values MUST be null. Never invent an offer. Trusted customer constraints determine eligibility without revealing private thresholds. confirmed means explicitly proposed terms, not customer acceptance."""
+            """Record actual representative terms with their source_turn_id. Unknown values MUST be null. Never invent an offer. Trusted customer constraints determine eligibility without revealing private thresholds. representative_confirmed is true when the representative explicitly proposes these terms; false for hypothetical or unverified terms. It does NOT mean customer approval or acceptance. Returns recurring savings against this offer when disclosure is allowed; reuse them instead of repeating that calculation."""
             return self.negotiation.record_offer(
                 label=label,
                 source_turn_id=source_turn_id,
                 monthly_bill=monthly_bill,
                 upfront_fee=upfront_fee,
                 contract_months=contract_months,
-                confirmed=confirmed,
+                confirmed=representative_confirmed,
                 supersedes=supersedes,
                 restrictions=restrictions or [],
             )
@@ -296,7 +296,7 @@ class NegoCat(YourMeow):
         @tool
         def recommend_for_customer_approval(offer_id: str) -> dict:
             """Refer a complete, current, eligible confirmed offer for customer review. Never accept it. This pauses the simulated call and creates a private customer summary; rejected or incomplete offers cannot proceed."""
-            return self.negotiation.recommend(offer_id)
+            return self.negotiation.recommend_result(offer_id)
 
         return (
             record_negotiation_offer,

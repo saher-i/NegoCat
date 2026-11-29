@@ -92,7 +92,22 @@ def test_roles_permissions_and_offer_lifecycle():
     s.recommend(complete["id"])
     assert s.status == "awaiting_customer_approval" and not s.customer_approval
     assert s.summary["recurring_savings"] == {"monthly_savings": 28, "annual_savings": 336}
-    s.control("approve", {})
+    with pytest.raises(ValueError):
+        s.control("approve", {"offer_id": "stale-offer"})
+    assert not s.customer_approval
+    s.offers[-1].monthly_bill = 63
+    with pytest.raises(ValueError):
+        s.control("approve", {"offer_id": complete["id"]})
+    assert not s.customer_approval and s.approval_confirmation is None
+    s.offers[-1].monthly_bill = 62
+    s.control("approve", {"offer_id": complete["id"]})
+    assert s.approved_offer["id"] == complete["id"]
+    assert "$62 per month" in s.approval_confirmation.text
+    assert "12-month" in s.approval_confirmation.text
+    assert "simulation only" in s.approval_confirmation.text
+    assert s.statements[-1] == s.approval_confirmation
+    restored = NegotiationState.model_validate(s.model_dump(mode="json"))
+    assert restored.approval_confirmation == s.approval_confirmation
     assert (
         s.status == "completed" and s.customer_approval and s.summary["binding_acceptance"] is False
     )
@@ -180,7 +195,7 @@ class SimulationBackend(MockBackend):
                         arguments={
                             "label": f"Offer {i}",
                             "source_turn_id": envelope["source_turn_id"],
-                            "confirmed": True,
+                            "representative_confirmed": True,
                             **vals,
                         },
                     ),
@@ -345,3 +360,66 @@ async def test_concurrent_negotiators_have_independent_graph_state():
     assert results[0].run_id != results[1].run_id
     assert agents[0].negotiation.statements[-2].id != agents[1].negotiation.statements[-2].id
     assert len(agents[0].negotiation.statements) == len(agents[1].negotiation.statements) == 4
+
+
+def test_recorded_offer_savings_use_actual_price_and_respect_disclosure():
+    s = active()
+    source = s.representative("Confirmed offer terms")
+    data = {
+        "label": "Offer",
+        "source_turn_id": source.id,
+        "monthly_bill": 62,
+        "upfront_fee": 0,
+        "contract_months": 12,
+        "confirmed": True,
+    }
+    result = s.record_offer(**data)
+    assert result["recurring_savings"] == {"monthly_savings": 28, "annual_savings": 336}
+    assert result["savings_basis"] == "recorded_offer"
+    s.recommend(result["id"])
+    assert s.status == "awaiting_customer_approval"  # Target is not a hard limit.
+    other = active()
+    other.brief.permissions.disclose_current_bill = False
+    source = other.representative("Confirmed offer terms")
+    result = other.record_offer(**{**data, "source_turn_id": source.id})
+    assert "recurring_savings" not in result and "savings_basis" not in result
+
+
+def test_recommendation_rejection_is_actionable_and_unchanged_retry_blocked():
+    s = active()
+    source = s.representative("Explicit offer")
+    data = {
+        "label": "Offer",
+        "source_turn_id": source.id,
+        "monthly_bill": 62,
+        "upfront_fee": 0,
+        "contract_months": 12,
+        "confirmed": False,
+    }
+    offer = s.record_offer(**data)
+    result = s.recommend_result(offer["id"])
+    assert result["code"] == "offer_not_confirmed" and not result["retryable"]
+    assert "representative_confirmed=true" in result["message"]
+    assert s.status == "active" and not s.customer_approval
+    assert s.recommend_result(offer["id"])["code"] == "unchanged_recommendation_blocked"
+    restored = NegotiationState.model_validate(s.model_dump(mode="json"))
+    assert restored.recommend_result(offer["id"])["code"] == "unchanged_recommendation_blocked"
+    corrected = s.record_offer(**{**data, "confirmed": True, "supersedes": offer["id"]})
+    assert s.recommend_result(corrected["id"])["status"] == "awaiting_customer_approval"
+    assert not s.customer_approval
+
+
+def test_model_tool_schema_separates_representative_confirmation_from_approval():
+    from yourmeow.tools import ToolRegistry
+
+    agent = NegoCat(
+        backend=SimulationBackend(),
+        runtime=LangGraphRuntime(),
+        mode="negotiator",
+        negotiation=active(),
+    )
+    definitions = ToolRegistry(agent.get_tools()).definitions()
+    record = next(t for t in definitions if t.name == "record_negotiation_offer")
+    assert "representative_confirmed" in record.input_schema["properties"]
+    assert "confirmed" not in record.input_schema["properties"]
+    assert "customer approval" in record.description

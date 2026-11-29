@@ -481,3 +481,26 @@ its JSON object directly (without a `brief` wrapper), then choose **Review and s
 **Expected JSON format** shows the template and full validation schema. Use **Setup input → Form**
 for the existing controls. Unknown amounts remain null and permission defaults remain false;
 backend validation and explicit negotiation authorization still apply.
+
+Simulation approval is tied to the reviewed offer. Approving records a deterministic,
+representative-facing confirmation of the exact price, fees, term and known restrictions,
+then completes the simulation. It performs no inference or external account action.
+Changed reviewed terms require fresh review; historical completed simulations are not rewritten.
+
+Negotiator guidance distinguishes aspirational targets from hard limits and permits customer
+review of satisfactory eligible above-target offers. Recorded-offer tool results include
+actual-price recurring savings when current-bill disclosure is authorized; hypothetical
+counteroffer savings must remain separate. These instructions guide model behavior, not
+semantic correctness guarantees.
+
+### Representative confirmation versus customer approval
+
+The model-facing offer tool uses `representative_confirmed`: true means the representative
+explicitly proposed those terms, not that the customer accepted them. Historical offer records
+retain `confirmed` with that same meaning; they are not rewritten. Hypothetical terms remain
+unconfirmed. Customer review rejects unconfirmed offers with `offer_not_confirmed` and actionable
+instructions. Repeating a rejected recommendation against unchanged state returns
+`unchanged_recommendation_blocked`; a supported correction must be recorded as a superseding
+offer before recommendation. These are domain results (`success: false`, `retryable: false`)
+inside the tool output, distinct from transport/executor failure. They cannot force the model
+to ask the right question, and do not automatically confirm an offer or approve it for the customer.

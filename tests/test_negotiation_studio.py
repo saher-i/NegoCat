@@ -94,12 +94,16 @@ def test_actual_negotiation_studio_lifecycle_and_restore(tmp_path):
                     "request_id": "approve",
                 }
             )
-            assert ws.receive_json()["interaction"]["status"] == "completed"
+            approved = ws.receive_json()["interaction"]
+            assert approved["status"] == "completed"
+            assert "$62 per month" in approved["public_messages"][0]["text"]
         with client.websocket_connect(
             "/ws/chat", headers={"origin": "http://127.0.0.1:8000"}
         ) as ws:
             ws.send_json({"type": "attach_session", "conversation_id": cid, "request_id": "attach"})
-            assert ws.receive_json()["interaction"]["status"] == "completed"
+            restored = ws.receive_json()["interaction"]
+            assert restored["status"] == "completed"
+            assert restored["public_messages"] == approved["public_messages"]
 
 
 def test_json_setup_template_has_unknown_amounts_and_no_implied_permissions():
