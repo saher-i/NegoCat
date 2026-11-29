@@ -104,7 +104,7 @@ def test_qwen_only_development_policy_has_no_fallback():
     import pytest
     from yourmeow import AgentConfig, ModelConfig
 
-    with pytest.raises(ValueError, match="only LM Studio"):
+    with pytest.raises(ValueError, match="only local Qwen3.5-9B"):
         NegoCat(
             backend=MockBackend(),
             config=AgentConfig(
@@ -212,3 +212,46 @@ async def test_router_only_default_is_injectable_and_never_invokes_plancat():
     result = await agent.run("hello")
     assert backend.calls == 1 and not result.planning.planner_invoked
     assert result.planning.applied_thinking == "off" and agent.runtime.planner is None
+
+
+async def test_mlxserve_qwen_is_an_explicit_local_consumer_choice():
+    from yourmeow import AgentConfig, InferenceOptions, ModelConfig
+
+    model = ModelConfig(
+        provider="mlxserve",
+        name="lmstudio-community/Qwen3.5-9B-MLX-4bit",
+        tool_calling="structured",
+    )
+    async with NegoCat(
+        config=AgentConfig(name="NegoCat", model=model), backend=MockBackend()
+    ) as agent:
+        assert agent.config.model.max_tokens == 4096
+        assert agent.config.model.request_timeout == 180
+        assert agent.config.model.inference == InferenceOptions(thinking="off")
+        assert (await agent.run("Hello")).content == "NegoCat: Hello"
+    explicit = model.model_copy(update={"inference": InferenceOptions(thinking="on")})
+    assert NegoCat.configure_model(explicit).inference.thinking == "on"
+
+
+def test_studio_mlxserve_executor_preserves_existing_lmstudio_router_default(monkeypatch):
+    import runpy
+    from pathlib import Path
+
+    from yourmeow.studio import Studio
+
+    launched = []
+    monkeypatch.setattr(Studio, "run", lambda self, **kwargs: launched.append(self))
+    monkeypatch.setattr(
+        "sys.argv", ["studio.py", "--provider", "mlxserve", "--tool-calling", "structured"]
+    )
+    runpy.run_path(
+        str(Path(__file__).resolve().parents[1] / "examples/studio.py"), run_name="__main__"
+    )
+    registration = launched[0].registry.agents["negocat"]
+    assert registration.model.provider == "mlxserve"
+    assert str(registration.model.base_url) == "http://127.0.0.1:11234/v1"
+    assert registration.planning.reasoning_mode == "adaptive"
+    assert not registration.planning.enabled
+    assert registration.planning.router.enabled
+    assert registration.planning.router.model.provider == "lmstudio"
+    assert str(registration.planning.router.model.base_url) == "http://127.0.0.1:1234/v1"

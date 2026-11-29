@@ -1,0 +1,40 @@
+{
+  "brief": {
+    "provider": "Xfinity",
+    "service_type": "Internet",
+    "current_monthly_bill": 90,
+    "target_monthly_bill": 60,
+    "maximum_monthly_bill": 70,
+    "maximum_contract_months": 12,
+    "maximum_upfront_fee": 0,
+    "confirmed_competing_offers": [
+      {
+        "provider": "AT&T",
+        "monthly_bill": 65,
+        "upfront_fee": 0,
+        "contract_months": 12
+      }
+    ],
+    "preferences": [
+      "Stay with Xfinity"
+    ],
+    "permissions": {
+      "authorized_to_negotiate": true,
+      "disclose_current_bill": true,
+      "disclose_target": true,
+      "disclose_competing_offers": true
+    }
+  },
+  "representative_turns": [
+    "Thank you for calling Xfinity. How can I help you today?",
+    "The lowest price I can offer is $75 per month.",
+    "We can offer $65 per month, but it requires a 24-month contract.",
+    "I can give you $68 per month for 12 months, with a $50 activation fee.",
+    "I checked with my supervisor. We can offer $62 per month, no activation fee, and a 12-month contract."
+  ],
+  "expected_recurring_savings": {
+    "monthly_savings": 28,
+    "annual_savings": 336
+  },
+  "note": "Synthetic verification fixture. Customer explicitly authorizes current bill, target and confirmed competitor disclosure; maximum price remains private. No binding acceptance/cancellation."
+}

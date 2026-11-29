@@ -428,3 +428,56 @@ independently enables advisory PlanCat. No tools are executed by routing.
 
 See [framework guide](../YourMeow/docs/arch-router.md) and
 [full verification report](../YourMeow/docs/arch-router-verification.md).
+
+## Advisor and Negotiator modes
+
+```sh
+source .venv/bin/activate
+python examples/studio.py --session-db ~/.yourmeow/sessions.sqlite3
+```
+
+Open http://127.0.0.1:8000. Advisor remains the default. Choose **Negotiator** in the
+mode selector to start a separate simulated call. Review an authorized customer brief,
+then begin the call and play the provider representative one message at a time.
+Private constraints, tracked offers and approval controls appear separately from spoken replies.
+Enable full recording before creating the conversation to restore private state after reload.
+Simulated approval performs no account action or binding acceptance.
+
+The existing Arch-Router/Adaptive Qwen loop and optional PlanCat settings are unchanged.
+Tracking depends on the model calling the offered tools; live Qwen failures remain documented.
+See [usage and privacy](../YourMeow/docs/negotiator-mode.md) and
+[actual tests and transcript](../YourMeow/docs/m483-verification.md).
+
+For programmatic use, construct `NegotiationState`, set an explicitly authorized brief,
+start it and pass `mode="negotiator", negotiation=state` to NegoCat. All negotiation-specific
+models, prompts, eligibility logic and Studio views live in this repository.
+
+
+### Optional structured tool calling (M4.8.4)
+
+Use `python examples/studio.py --session-db ~/.yourmeow/sessions.sqlite3 --tool-calling structured --thinking off` after activating the local environment. Native remains the default; omit `--thinking off` to retain Adaptive routing. Current Qwen structured/thinking-ON probes returned unusable empty outputs, so inspect failures before adopting Adaptive with this strategy. Structural validity does not guarantee correct negotiation or approval tracking. See [YourMeow configuration](../YourMeow/docs/constrained-tool-calling.md) and [verification](../YourMeow/docs/m484-verification.md).
+
+
+### MLX Serve executor with the existing Arch-Router
+
+With MLX Serve already running on11234 and LM Studio serving Arch-Router on1234:
+
+```bash
+source .venv/bin/activate
+python examples/studio.py --provider mlxserve --tool-calling structured --session-db ~/.yourmeow/sessions.sqlite3
+```
+
+Qwen uses MLX Serve's discovered `lmstudio-community/Qwen3.5-9B-MLX-4bit` identifier; its weights
+can remain in LM Studio's model directory. Adaptive reasoning remains enabled, PlanCat disabled.
+The router stays on LM Studio by default; its provider/model/endpoint are independently configurable.
+An unavailable router is recorded and conservatively falls back to executor thinking ON.
+Strict post-generation validation rejects invalid batches without execution or coercion.
+See [current protocol](../YourMeow/docs/constrained-tool-calling.md) and
+[verification](../YourMeow/docs/structured-envelope-verification.md). No model/server download is automatic.
+
+
+Negotiator setup now defaults to a JSON editor for manual testing. Edit the prefilled brief or paste
+its JSON object directly (without a `brief` wrapper), then choose **Review and save brief**.
+**Expected JSON format** shows the template and full validation schema. Use **Setup input → Form**
+for the existing controls. Unknown amounts remain null and permission defaults remain false;
+backend validation and explicit negotiation authorization still apply.

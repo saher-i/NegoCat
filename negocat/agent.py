@@ -20,7 +20,9 @@ class NegoCat(YourMeow):
     @staticmethod
     def is_local_qwen(model: ModelConfig) -> bool:
         name = model.name.removeprefix("lmstudio/").removeprefix("lm_studio/")
-        return model.provider in {"lmstudio", "lm_studio"} and name == "qwen/qwen3.5-9b"
+        return (model.provider in {"lmstudio", "lm_studio"} and name == "qwen/qwen3.5-9b") or (
+            model.provider == "mlxserve" and name == "lmstudio-community/Qwen3.5-9B-MLX-4bit"
+        )
 
     @staticmethod
     def configure_model(model: ModelConfig) -> ModelConfig:
@@ -106,6 +108,8 @@ class NegoCat(YourMeow):
     def __init__(
         self,
         *,
+        mode: str = "advisor",
+        negotiation=None,
         backend: ExecutionBackend,
         config: AgentConfig | None = None,
         owns_backend: bool = False,
@@ -115,6 +119,15 @@ class NegoCat(YourMeow):
         router: "Router | None" = None,
         owns_runtime: bool = False,
     ) -> None:
+        self.mode = "advisor"
+        self.negotiation = None
+        self._negotiator_prompt = None
+        if mode != "advisor":
+            from .negotiation import NegotiationState
+
+            self.configure_interaction(
+                {"mode": mode, "state": (negotiation or NegotiationState()).model_dump(mode="json")}
+            )
         config = config or AgentConfig(
             name="NegoCat",
             model=ModelConfig(
@@ -123,7 +136,7 @@ class NegoCat(YourMeow):
         )
         if config.model.provider != "mock" and not self.is_local_qwen(config.model):
             raise ValueError(
-                "NegoCat development currently supports only LM Studio qwen/qwen3.5-9b; no model fallback is enabled"
+                "NegoCat development currently supports only local Qwen3.5-9B through LM Studio or MLX Serve; no model fallback is enabled"
             )
         if runtime is not None:
             from yourmeow.planning import PlanCat, ReasoningRouter
@@ -172,12 +185,122 @@ class NegoCat(YourMeow):
             runtime=runtime,
         )
 
+    def configure_interaction(self, state: dict) -> None:
+        import json
+
+        from .negotiation import NegotiationState
+        from .prompts import NEGOTIATOR_PROMPT
+
+        mode = state.get("mode", "advisor")
+        if mode not in ("advisor", "negotiator"):
+            raise ValueError("Unknown conversation mode")
+        self.mode = mode
+        self.negotiation = (
+            NegotiationState.model_validate(state.get("state", {})).model_copy(deep=True)
+            if mode == "negotiator"
+            else None
+        )
+        if self.negotiation:
+            if self.negotiation.brief is None:
+                raise ValueError("A reviewed brief is required")
+            self._negotiator_prompt = (
+                NEGOTIATOR_PROMPT
+                + "\nCUSTOMER-AUTHORIZED DISCLOSABLE CONTEXT:\n"
+                + json.dumps(self.negotiation.brief.model_context(), ensure_ascii=False)
+                + "\nPREVIOUS OFFER RECORDS:\n"
+                + json.dumps(
+                    [o.model_dump(mode="json") for o in self.negotiation.offers], ensure_ascii=False
+                )
+            )
+
+    def set_session_state(self, state: dict) -> None:
+        self.configure_interaction(state)
+
+    def get_session_state(self) -> dict | None:
+        return (
+            {"mode": "negotiator", "state": self.negotiation.model_dump(mode="json")}
+            if self.negotiation
+            else None
+        )
+
+    def _messages(self, message, history=()):
+        if not self.negotiation:
+            return super()._messages(message, history)
+        import json
+
+        entry = self.negotiation.representative(message)
+        return super()._messages(
+            json.dumps(
+                {"speaker": "provider_representative", "source_turn_id": entry.id, "text": message}
+            ),
+            history,
+        )
+
+    def _remember_response(self, result):
+        if self.negotiation and getattr(result, "status", None) == "completed" and result.response:
+            from .negotiation import Statement
+
+            self.negotiation.statements.append(
+                Statement(speaker="negocat", text=result.response.content)
+            )
+
+    async def run(self, message, *, history=(), context=None):
+        result = await super().run(message, history=history, context=context)
+        self._remember_response(result)
+        return result
+
+    async def stream(self, message, *, history=(), context=None):
+        from contextlib import aclosing
+
+        async with aclosing(super().stream(message, history=history, context=context)) as events:
+            async for event in events:
+                if getattr(event, "type", None) == "run_completed":
+                    self._remember_response(event.result)
+                yield event
+
     def get_system_prompt(self) -> str:
-        return SYSTEM_PROMPT
+        return self._negotiator_prompt if self.negotiation else SYSTEM_PROMPT
 
     def get_tools(self) -> tuple[Any, ...]:
         if self.runtime is None:
             return ()
         from .tools import calculate_savings, compare_offers, validate_offer
 
-        return (calculate_savings, compare_offers, validate_offer)
+        if not self.negotiation:
+            return (calculate_savings, compare_offers, validate_offer)
+        from yourmeow.tools import tool
+
+        @tool
+        def record_negotiation_offer(
+            label: str,
+            source_turn_id: str,
+            monthly_bill: float | None = None,
+            upfront_fee: float | None = None,
+            contract_months: int | None = None,
+            confirmed: bool = False,
+            supersedes: str | None = None,
+            restrictions: list[str] | None = None,
+        ) -> dict:
+            """Record actual representative terms with their source_turn_id. Unknown values MUST be null. Never invent an offer. Trusted customer constraints determine eligibility without revealing private thresholds. confirmed means explicitly proposed terms, not customer acceptance."""
+            return self.negotiation.record_offer(
+                label=label,
+                source_turn_id=source_turn_id,
+                monthly_bill=monthly_bill,
+                upfront_fee=upfront_fee,
+                contract_months=contract_months,
+                confirmed=confirmed,
+                supersedes=supersedes,
+                restrictions=restrictions or [],
+            )
+
+        @tool
+        def recommend_for_customer_approval(offer_id: str) -> dict:
+            """Refer a complete, current, eligible confirmed offer for customer review. Never accept it. This pauses the simulated call and creates a private customer summary; rejected or incomplete offers cannot proceed."""
+            return self.negotiation.recommend(offer_id)
+
+        return (
+            record_negotiation_offer,
+            recommend_for_customer_approval,
+            calculate_savings,
+            compare_offers,
+        )

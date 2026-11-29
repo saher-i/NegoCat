@@ -12,10 +12,11 @@ from negocat import NegoCat
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--provider", choices=("lmstudio",), default="lmstudio")
-    parser.add_argument("--model", choices=("qwen/qwen3.5-9b",), default="qwen/qwen3.5-9b")
-    parser.add_argument("--base-url", default="http://127.0.0.1:1234/v1")
+    parser.add_argument("--provider", choices=("lmstudio", "mlxserve"), default="lmstudio")
+    parser.add_argument("--model", default=None)
+    parser.add_argument("--base-url", default=None)
     parser.add_argument("--mock", action="store_true")
+    parser.add_argument("--tool-calling", choices=("native", "structured"), default="native")
     parser.add_argument(
         "--thinking",
         choices=("off", "on"),
@@ -27,11 +28,13 @@ def main() -> None:
     )
     parser.add_argument("--no-planner", action="store_true")
     parser.add_argument("--no-router", action="store_true")
-    parser.add_argument("--router-model", default="arch-router-1.5b.gguf")
-    parser.add_argument("--router-base-url", default="http://127.0.0.1:1234/v1")
-    parser.add_argument("--planner-model", default="qwen/qwen3.5-9b")
+    parser.add_argument("--router-model", default=None)
+    parser.add_argument("--router-provider", choices=("lmstudio", "mlxserve"), default=None)
+    parser.add_argument("--router-base-url", default=None)
+    parser.add_argument("--planner-model", default=None)
+    parser.add_argument("--planner-provider", choices=("lmstudio", "mlxserve"), default=None)
     parser.add_argument("--planner-thinking", choices=("off", "on"), default=None)
-    parser.add_argument("--planner-base-url", default="http://127.0.0.1:1234/v1")
+    parser.add_argument("--planner-base-url", default=None)
     parser.add_argument(
         "--session-db",
         type=Path,
@@ -45,10 +48,31 @@ def main() -> None:
         help="Built YourMeow Studio assets (defaults to the adjacent YourMeow checkout)",
     )
     args = parser.parse_args()
+    # Consumer-owned model identities; the framework remains model-agnostic.
+    executors = {
+        "lmstudio": "qwen/qwen3.5-9b",
+        "mlxserve": "lmstudio-community/Qwen3.5-9B-MLX-4bit",
+    }
+    endpoints = {"lmstudio": "http://127.0.0.1:1234/v1", "mlxserve": "http://127.0.0.1:11234/v1"}
+    args.model = args.model or executors[args.provider]
+    if args.model != executors[args.provider] and not args.mock:
+        parser.error("Only the registered Qwen3.5-9B executor is supported; no fallback is enabled")
+    args.base_url = args.base_url or endpoints[args.provider]
+    args.router_provider = args.router_provider or "lmstudio"
+    args.router_model = args.router_model or (
+        "katanemo/Arch-Router-1.5B.gguf"
+        if args.router_provider == "mlxserve"
+        else "arch-router-1.5b.gguf"
+    )
+    args.router_base_url = args.router_base_url or endpoints[args.router_provider]
+    args.planner_provider = args.planner_provider or args.provider
+    args.planner_model = args.planner_model or executors[args.planner_provider]
+    args.planner_base_url = args.planner_base_url or endpoints[args.planner_provider]
     model = NegoCat.configure_model(
         ModelConfig(
             provider="mock" if args.mock else args.provider,
             name="echo" if args.mock else args.model,
+            tool_calling=args.tool_calling,
             base_url=None if args.mock else args.base_url,
             inference=InferenceOptions(thinking=args.thinking or "off") if not args.mock else None,
         )
@@ -62,7 +86,7 @@ def main() -> None:
     )
 
     planner_model = ModelConfig(
-        provider="lmstudio",
+        provider=args.planner_provider,
         name=args.planner_model,
         base_url=args.planner_base_url,
     )
@@ -73,7 +97,7 @@ def main() -> None:
     router_options = NegoCat.router_config(
         enabled=not (args.no_router or args.mock),
         model=ModelConfig(
-            provider="lmstudio", name=args.router_model, base_url=args.router_base_url
+            provider=args.router_provider, name=args.router_model, base_url=args.router_base_url
         ),
     )
     planning = NegoCat.planning_config(
@@ -133,8 +157,11 @@ def main() -> None:
             "http://localhost:5173",
         ),
     )
+    from negocat.interaction import NegotiationInteraction
+
     studio.register_agent(
         agent_id="negocat",
+        interaction=NegotiationInteraction(),
         allowed_models=((model.provider, model.name),),
         name="NegoCat",
         factory=factory,
@@ -143,9 +170,18 @@ def main() -> None:
         router_models=(router_options.model,) if not args.mock else (),
         planner_models=tuple(
             NegoCat.planner_model_config(
-                ModelConfig(provider="lmstudio", name=name, base_url=args.planner_base_url)
+                ModelConfig(
+                    provider=args.planner_provider, name=name, base_url=args.planner_base_url
+                )
             )
-            for name in ("qwen/qwen3.5-9b", "liquid/lfm2.5-1.2b")
+            for name in (
+                (
+                    "lmstudio-community/Qwen3.5-9B-MLX-4bit",
+                    "lmstudio-community/LFM2.5-1.2B-Instruct-MLX-8bit",
+                )
+                if args.planner_provider == "mlxserve"
+                else ("qwen/qwen3.5-9b", "liquid/lfm2.5-1.2b")
+            )
         )
         if not args.mock
         else (),
