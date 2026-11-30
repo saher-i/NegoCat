@@ -699,3 +699,8 @@ Unknown paraphrases still use normal execution; BGE similarity alone cannot auth
 This is reviewed static coverage, not automatic Apple/Krites dynamic promotion. JudgeCat remains off.
 Restart Studio with the same launch command to load the expanded catalog. `--no-cache` opts out.
 See [verification and limits](../YourMeow/docs/reviewed-hold-fast-path.md).
+
+When `recommend_for_customer_approval` successfully enters `awaiting_customer_approval`,
+the tool's reviewed hold message becomes the final representative-facing turn immediately.
+There is no extra executor call to paraphrase it. Failed recommendations retain normal error
+handling. Private customer approval and simulated acceptance remain separate actions.

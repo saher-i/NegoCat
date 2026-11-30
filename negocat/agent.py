@@ -368,6 +368,22 @@ class NegoCat(YourMeow):
             """Refer a complete, current, eligible confirmed offer for customer review. Never accept it. This pauses the simulated call and creates a private customer summary; rejected or incomplete offers cannot proceed."""
             return self.negotiation.recommend_result(offer_id)
 
+        from dataclasses import replace
+
+        def approval_reply(result):
+            output = result.output
+            if (
+                self.negotiation.status == "awaiting_customer_approval"
+                and isinstance(output, dict)
+                and output.get("status") == "awaiting_customer_approval"
+                and output.get("offer_id") == self.negotiation.recommended_offer_id
+            ):
+                return output["representative_message"]
+            return None
+
+        recommend_for_customer_approval = replace(
+            recommend_for_customer_approval, final_response=approval_reply
+        )
         return (
             record_negotiation_offer,
             recommend_for_customer_approval,

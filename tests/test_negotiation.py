@@ -235,6 +235,9 @@ async def test_five_turn_actual_graph_and_private_context(streaming):
         assert result.status == "completed"
         history = list(result.messages[1:])
     assert agent.negotiation.status == "awaiting_customer_approval"
+    assert result.response.content == "Please give me a moment to review these terms."
+    assert result.model_calls == 2  # record offer, request approval; no synthesis call
+    assert result.tool_calls == 2
     assert (
         len(agent.negotiation.offers) == 4
         and len([s for s in agent.negotiation.statements if s.speaker == "negocat"]) == 5
