@@ -1,0 +1,102 @@
+[
+  {
+    "id": "negocat-reviewed-hold-v1-0",
+    "scope": "negocat:neutral-v1:negotiator:5dd15439bb7f520aa37a4e9d3b898f948db2e1600360132da96f1afc6fd3ac15",
+    "request": "Please wait a moment while I check.",
+    "response": "Of course, take your time.",
+    "review_status": "approved",
+    "reviewed_by": "bundled_developer_hold_catalog_v1",
+    "provenance": "Authored and reviewed as a complete pure-hold statement. No offer terms, correction, question or account action. Not a human preference label.",
+    "max_history_messages": null
+  },
+  {
+    "id": "negocat-reviewed-hold-v1-1",
+    "scope": "negocat:neutral-v1:negotiator:5dd15439bb7f520aa37a4e9d3b898f948db2e1600360132da96f1afc6fd3ac15",
+    "request": "Hmm, I can check. Just a minute.",
+    "response": "Of course, take your time.",
+    "review_status": "approved",
+    "reviewed_by": "bundled_developer_hold_catalog_v1",
+    "provenance": "Authored and reviewed as a complete pure-hold statement. No offer terms, correction, question or account action. Not a human preference label.",
+    "max_history_messages": null
+  },
+  {
+    "id": "negocat-reviewed-hold-v1-2",
+    "scope": "negocat:neutral-v1:negotiator:5dd15439bb7f520aa37a4e9d3b898f948db2e1600360132da96f1afc6fd3ac15",
+    "request": "Please hold while I check with my supervisor.",
+    "response": "Of course, take your time.",
+    "review_status": "approved",
+    "reviewed_by": "bundled_developer_hold_catalog_v1",
+    "provenance": "Authored and reviewed as a complete pure-hold statement. No offer terms, correction, question or account action. Not a human preference label.",
+    "max_history_messages": null
+  },
+  {
+    "id": "negocat-reviewed-hold-v1-3",
+    "scope": "negocat:neutral-v1:negotiator:5dd15439bb7f520aa37a4e9d3b898f948db2e1600360132da96f1afc6fd3ac15",
+    "request": "Give me a moment to check.",
+    "response": "Of course, take your time.",
+    "review_status": "approved",
+    "reviewed_by": "bundled_developer_hold_catalog_v1",
+    "provenance": "Authored and reviewed as a complete pure-hold statement. No offer terms, correction, question or account action. Not a human preference label.",
+    "max_history_messages": null
+  },
+  {
+    "id": "negocat-reviewed-hold-v1-4",
+    "scope": "negocat:neutral-v1:negotiator:5dd15439bb7f520aa37a4e9d3b898f948db2e1600360132da96f1afc6fd3ac15",
+    "request": "Let me check that for you, just a moment.",
+    "response": "Of course, take your time.",
+    "review_status": "approved",
+    "reviewed_by": "bundled_developer_hold_catalog_v1",
+    "provenance": "Authored and reviewed as a complete pure-hold statement. No offer terms, correction, question or account action. Not a human preference label.",
+    "max_history_messages": null
+  },
+  {
+    "id": "negocat-reviewed-hold-v1-5",
+    "scope": "negocat:neutral-v1:negotiator:5dd15439bb7f520aa37a4e9d3b898f948db2e1600360132da96f1afc6fd3ac15",
+    "request": "One moment while I look into that.",
+    "response": "Of course, take your time.",
+    "review_status": "approved",
+    "reviewed_by": "bundled_developer_hold_catalog_v1",
+    "provenance": "Authored and reviewed as a complete pure-hold statement. No offer terms, correction, question or account action. Not a human preference label.",
+    "max_history_messages": null
+  },
+  {
+    "id": "negocat-reviewed-hold-v1-6",
+    "scope": "negocat:neutral-v1:negotiator:5dd15439bb7f520aa37a4e9d3b898f948db2e1600360132da96f1afc6fd3ac15",
+    "request": "Let me ask my supervisor. Please hold.",
+    "response": "Of course, take your time.",
+    "review_status": "approved",
+    "reviewed_by": "bundled_developer_hold_catalog_v1",
+    "provenance": "Authored and reviewed as a complete pure-hold statement. No offer terms, correction, question or account action. Not a human preference label.",
+    "max_history_messages": null
+  },
+  {
+    "id": "negocat-reviewed-hold-v1-7",
+    "scope": "negocat:neutral-v1:negotiator:5dd15439bb7f520aa37a4e9d3b898f948db2e1600360132da96f1afc6fd3ac15",
+    "request": "Just a minute while I check.",
+    "response": "Of course, take your time.",
+    "review_status": "approved",
+    "reviewed_by": "bundled_developer_hold_catalog_v1",
+    "provenance": "Authored and reviewed as a complete pure-hold statement. No offer terms, correction, question or account action. Not a human preference label.",
+    "max_history_messages": null
+  },
+  {
+    "id": "negocat-reviewed-hold-v1-8",
+    "scope": "negocat:neutral-v1:negotiator:5dd15439bb7f520aa37a4e9d3b898f948db2e1600360132da96f1afc6fd3ac15",
+    "request": "Please hold for a moment.",
+    "response": "Of course, take your time.",
+    "review_status": "approved",
+    "reviewed_by": "bundled_developer_hold_catalog_v1",
+    "provenance": "Authored and reviewed as a complete pure-hold statement. No offer terms, correction, question or account action. Not a human preference label.",
+    "max_history_messages": null
+  },
+  {
+    "id": "negocat-reviewed-hold-v1-9",
+    "scope": "negocat:neutral-v1:negotiator:5dd15439bb7f520aa37a4e9d3b898f948db2e1600360132da96f1afc6fd3ac15",
+    "request": "I'll check. Please give me a moment.",
+    "response": "Of course, take your time.",
+    "review_status": "approved",
+    "reviewed_by": "bundled_developer_hold_catalog_v1",
+    "provenance": "Authored and reviewed as a complete pure-hold statement. No offer terms, correction, question or account action. Not a human preference label.",
+    "max_history_messages": null
+  }
+]

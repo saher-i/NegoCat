@@ -125,7 +125,12 @@ class NegoCat(YourMeow):
         planner: "PlanCat | None" = None,
         router: "Router | None" = None,
         owns_runtime: bool = False,
+        cache=None,
+        acknowledgements: bool = True,
+        acknowledgement_provider=None,
     ) -> None:
+        self._acknowledgement_provider = acknowledgement_provider
+        self._acknowledgements = acknowledgements
         self.mode = "advisor"
         self.negotiation = None
         self._negotiator_prompt = None
@@ -191,6 +196,33 @@ class NegoCat(YourMeow):
             owns_runtime=owns_runtime,
             runtime=runtime,
         )
+        if runtime is not None:
+            from yourmeow.runtime.graph import LangGraphRuntime
+
+            if isinstance(runtime, LangGraphRuntime):
+                from .cache import request_for
+
+                if cache is not None:
+                    self.runtime.cache = cache
+                    self.runtime.cache_request = lambda messages: request_for(self, messages)
+                self._configure_acknowledgement()
+
+    def _configure_acknowledgement(self):
+        from yourmeow.runtime.models import AcknowledgementConfig
+
+        if getattr(self, "runtime", None) is not None and hasattr(self.runtime, "acknowledgement"):
+            self.runtime.acknowledgement = (
+                AcknowledgementConfig(text="One moment, please.")
+                if self._acknowledgements and self.negotiation is not None
+                else None
+            )
+            from .acknowledgements import select_acknowledgement
+
+            self.runtime.acknowledgement_selector = (
+                (lambda messages: select_acknowledgement(self, messages))
+                if self.runtime.acknowledgement
+                else None
+            )
 
     def configure_interaction(self, state: dict) -> None:
         import json
@@ -220,6 +252,9 @@ class NegoCat(YourMeow):
                     ensure_ascii=False,
                 )
             )
+
+        if hasattr(self, "runtime"):
+            self._configure_acknowledgement()
 
     def set_session_state(self, state: dict) -> None:
         self.configure_interaction(state)

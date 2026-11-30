@@ -600,3 +600,102 @@ python examples/verify_negotiation_sources.py \
 
 The continue flag sends the next predefined representative statement after a failed turn; it does
 not silently retry that input. Historical baseline data is never overwritten.
+
+## CacheCat and delayed acknowledgments
+
+The current Studio launcher shares one application-owned CacheCat across runs. It serves only
+five authored neutral starter replies from [`negocat/data/cache_seed.json`](negocat/data/cache_seed.json).
+Offer decisions, tools and approval actions still use the existing runtime. Negotiator Mode emits a context-selected authored acknowledgment after about one second
+without visible output (see the contextual wording update below). It is shown and
+recorded separately from the final answer; it does not claim a faster Qwen completion.
+
+Start with exact caching and acknowledgments (no embedding model required):
+
+```bash
+cd /Users/kitty333/Desktop/NegoCat
+source .venv/bin/activate
+python examples/studio.py --provider mlxserve --tool-calling structured \
+  --session-db ~/.yourmeow/sessions.sqlite3
+```
+
+Optional BGE semantic **shadow** lookup, with the already installed native MLX model served on11234:
+
+```bash
+python examples/studio.py --provider mlxserve --tool-calling structured \
+  --session-db ~/.yourmeow/sessions.sqlite3 \
+  --embedding-model mlx-community/bge-small-en-v1.5-4bit \
+  --embedding-dimensions 384 --cache-collection bge-small-v15-4bit-384-similarity-v1
+```
+
+Open http://127.0.0.1:8000. Arch-Router remains on **LM Studio1234**; Qwen and BGE use MLX Serve11234.
+If LM Studio is unavailable, existing Adaptive thinking ON fallback still applies. PlanCat stays off.
+The failed experimental move of Arch-Router to MLX Serve was reverted; no second router was added.
+
+Semantic matching does not serve unseen replies: inspect candidate scores and latency in Run details.
+Exact holds such as `hmm i can check, just a min` can return `Sure, take your time.` without inference.
+Use a new chat and Full recording to inspect/restore acknowledgment and cache provenance.
+A long uncached representative greeting or offer should show the acknowledgment first, followed by
+actual streaming/final output. New offers must still execute their required tools.
+
+- `--no-cache`: disable exact and semantic cache lookup.
+- `--no-acknowledgements`: disable delayed filler.
+- `--cache-db`: defaults to `~/.yourmeow/cache.sqlite3`, separate from session data.
+- `--qdrant-path`: defaults to `~/.yourmeow/cache-vectors` (embedded Qdrant; one process owns it).
+- `--qdrant-url http://127.0.0.1:6333`: use an existing local Qdrant server instead.
+- `--cache-lookup-timeout`: defaults to0.25seconds; failure continues to ordinary execution.
+- `--embedding-prefix`: explicit model-documented symmetric similarity prefix, empty for BGE.
+  Use a fresh collection when changing embedding models, prefixes or quantization.
+
+No session content is mined or promoted automatically. JudgeCat is an optional framework verifier;
+NegoCat disables cache-write consent and automatic verification. Do not label bundled seeds as human
+preference data. Review changed entries before marking them approved. A base prompt change requires
+re-reviewing/updating seed scope fingerprints; old scopes safely stop matching.
+
+Nomic Q8_0 GGUF is **not compatible** with this MLX Serve version's embeddings endpoint. The native
+BGE model works; do not use a generative model or silently replace the requested embedder.
+If a model was downloaded after server startup, the server's supported `/v1/models/rescan` operation
+registers it without restart; the launcher verifies the exact registered model before embedding.
+
+Run small isolated functional checks (new output directory required):
+
+```bash
+python examples/verify_cachecat.py --output /tmp/negocat-cache-check
+python examples/verify_cachecat.py --live --output /tmp/negocat-cache-live-check
+```
+
+See [CacheCat guide](../YourMeow/docs/cachecat.md) and
+[implementation/verification report](../YourMeow/docs/cachecat-implementation-report.md).
+
+### Contextual acknowledgment wording
+
+With the BGE flags above, Studio now selects short authored acknowledgments based on the latest
+representative statement: offers, corrections, objections and greetings receive different wording;
+hold requests and courtesies can suppress filler. This adds an embedding request, **not another LLM
+call**, before the executor. Selection times out after 150ms and uses neutral wording. Without BGE,
+neutral phrases rotate. The delivery delay remains about one second, with at most one filler per
+request. Restart Studio after updating the wheel; the already running process keeps its old code.
+
+Wording/examples: [`negocat/data/acknowledgements.json`](negocat/data/acknowledgements.json).
+Selection adapter: [`negocat/acknowledgements.py`](negocat/acknowledgements.py).
+This does not classify full conversation state or change Adaptive thinking, tools or approvals.
+See [the implementation and live simulation report](../YourMeow/docs/contextual-acknowledgements-report.md).
+
+```bash
+python examples/verify_contextual_negotiation.py --output /tmp/negocat-contextual-check
+```
+
+This opt-in live script runs three isolated recorded scenarios. It never uses your real session
+DB, changes inference settings, manually retries failed turns, or performs real account actions.
+Synthetic private approval is applied only if the simulation actually reaches the approval state.
+
+### Immediate reviewed hold replies
+
+`Please wait a moment while I check.` and the ten reviewed phrases in
+[`negocat/data/reviewed_holds.json`](negocat/data/reviewed_holds.json) now return
+`Of course, take your time.` immediately through CacheCat, with no router, planner, executor or
+transient filler. Whole-phrase case/whitespace variations are accepted; the original conversation
+text and existing offer state are preserved. Added terms, corrections or questions do not match.
+Unknown paraphrases still use normal execution; BGE similarity alone cannot authorize a reply.
+This is reviewed static coverage, not automatic Apple/Krites dynamic promotion. JudgeCat remains off.
+Restart Studio with the same launch command to load the expanded catalog. `--no-cache` opts out.
+See [verification and limits](../YourMeow/docs/reviewed-hold-fast-path.md).

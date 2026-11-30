@@ -40,6 +40,26 @@ def main() -> None:
         type=Path,
         help="Enable opt-in local recording; new chats remain temporary by default",
     )
+    parser.add_argument("--no-cache", action="store_true", help="Disable bundled exact replies")
+    parser.add_argument("--cache-db", type=Path, default=Path.home() / ".yourmeow/cache.sqlite3")
+    parser.add_argument("--no-acknowledgements", action="store_true")
+    parser.add_argument(
+        "--embedding-model",
+        help="Explicitly loaded local model; enables semantic shadow lookup only",
+    )
+    parser.add_argument("--embedding-url", default="http://127.0.0.1:11234/v1/embeddings")
+    parser.add_argument("--embedding-dimensions", type=int)
+    parser.add_argument(
+        "--embedding-prefix",
+        default="",
+        help="Model-documented symmetric similarity prefix; included for both queries and seeds",
+    )
+    parser.add_argument("--qdrant-url", help="Local Qdrant server; otherwise use embedded mode")
+    parser.add_argument("--qdrant-path", type=Path, default=Path.home() / ".yourmeow/cache-vectors")
+    parser.add_argument(
+        "--cache-collection", help="Use a unique collection per embedding model/version"
+    )
+    parser.add_argument("--cache-lookup-timeout", type=float, default=0.25)
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument(
         "--frontend-dir",
@@ -48,6 +68,12 @@ def main() -> None:
         help="Built YourMeow Studio assets (defaults to the adjacent YourMeow checkout)",
     )
     args = parser.parse_args()
+    if args.embedding_model and (
+        args.no_cache or not args.embedding_dimensions or not args.cache_collection
+    ):
+        parser.error(
+            "Semantic shadow lookup requires cache enabled, --embedding-dimensions and --cache-collection"
+        )
     # Consumer-owned model identities; the framework remains model-agnostic.
     executors = {
         "lmstudio": "qwen/qwen3.5-9b",
@@ -114,6 +140,63 @@ def main() -> None:
         router=router_options,
     )
 
+    cache = None
+    if not args.no_cache:
+        from yourmeow.cache import CacheCat, CacheStore
+
+        # One application-owned cache shared by fresh run agents. No session ingestion.
+        cache = CacheCat(
+            CacheStore(args.cache_db), lookup_timeout_seconds=args.cache_lookup_timeout
+        )
+
+    acknowledgement_provider = None
+
+    from contextlib import asynccontextmanager
+
+    @asynccontextmanager
+    async def resources():
+        nonlocal acknowledgement_provider
+        from contextlib import AsyncExitStack
+
+        async with AsyncExitStack() as stack:
+            if cache:
+                from negocat.cache import seed_entries
+
+                await cache.seed(seed_entries())
+                if args.embedding_model:
+                    import httpx
+                    from qdrant_client import AsyncQdrantClient
+                    from yourmeow.cache import LocalEmbedder
+                    from yourmeow.cache.qdrant import QdrantIndex
+
+                    client = await stack.enter_async_context(httpx.AsyncClient(timeout=10))
+                    vectors = (
+                        AsyncQdrantClient(url=args.qdrant_url)
+                        if args.qdrant_url
+                        else AsyncQdrantClient(path=str(args.qdrant_path))
+                    )
+                    stack.push_async_callback(vectors.close)
+                    cache.embedder = LocalEmbedder(
+                        client,
+                        endpoint=args.embedding_url,
+                        model=args.embedding_model,
+                        prefix=args.embedding_prefix,
+                    )
+                    cache.index = QdrantIndex(
+                        vectors,
+                        collection=args.cache_collection,
+                        dimensions=args.embedding_dimensions,
+                    )
+                    await cache.embedder.verify_model()
+                    await cache.index.initialize()
+                    await cache.reindex()
+                    if not args.no_acknowledgements:
+                        from negocat.acknowledgements import semantic_acknowledgements
+
+                        acknowledgement_provider = semantic_acknowledgements(cache.embedder)
+                        await acknowledgement_provider.initialize()
+            yield
+
     def factory(selected: ModelConfig) -> NegoCat:
         if args.mock:
             backend = MockBackend()
@@ -137,6 +220,9 @@ def main() -> None:
             planner=planner,
             router=router,
             owns_runtime=True,
+            cache=cache,
+            acknowledgement_provider=acknowledgement_provider,
+            acknowledgements=not args.no_acknowledgements,
         )
 
         return agent
@@ -146,8 +232,12 @@ def main() -> None:
         from yourmeow.sessions import SessionService
         from yourmeow.sessions.sqlite import SQLiteRepository
 
-        sessions = SessionService(SQLiteRepository(args.session_db))
+        sessions = SessionService(
+            SQLiteRepository(args.session_db),
+            deletion_hooks=(cache.delete_source,) if cache else (),
+        )
     studio = Studio(
+        resources=resources,
         sessions=sessions,
         frontend_dir=args.frontend_dir,
         allowed_origins=(

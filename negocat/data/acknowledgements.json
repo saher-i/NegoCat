@@ -1,0 +1,74 @@
+{
+  "fallback_phrases": [
+    "Let me consider that for a moment.",
+    "Give me a moment to think that over.",
+    "One moment, please."
+  ],
+  "categories": [
+    {
+      "id": "offer",
+      "examples": [
+        "I can offer a lower monthly price with an activation fee and a contract.",
+        "The final offer is a monthly rate with no upfront fees and a twelve-month term.",
+        "We can waive the setup fee but the monthly price would increase."
+      ],
+      "phrases": [
+        "Thanks—let me look over those terms.",
+        "Let me consider those terms for a moment.",
+        "Give me a moment to review those details."
+      ]
+    },
+    {
+      "id": "correction",
+      "examples": [
+        "Correction: I misread the contract length earlier. These are the corrected terms.",
+        "Actually, the fee I mentioned was wrong. There is no activation fee.",
+        "Let me clarify what I said earlier about the price."
+      ],
+      "phrases": [
+        "Thanks for clarifying—let me review that.",
+        "Thanks for the clarification. Give me a moment."
+      ]
+    },
+    {
+      "id": "objection",
+      "examples": [
+        "I am sorry, we cannot reduce your bill any further.",
+        "There are no promotions available and I cannot waive the fee.",
+        "My manager cannot authorize a better rate."
+      ],
+      "phrases": [
+        "I hear you. Give me a moment to consider that.",
+        "Understood—let me think that over."
+      ]
+    },
+    {
+      "id": "greeting",
+      "examples": [
+        "Hi, this is Alex from customer service. How can I help you today?",
+        "Thank you for calling. How can I help?"
+      ],
+      "phrases": [
+        "Thanks for your time. One moment, please."
+      ]
+    },
+    {
+      "id": "hold",
+      "examples": [
+        "Please hold while I check with my supervisor.",
+        "Hmm, I can check. Just a minute.",
+        "Let me check that for you, just a moment."
+      ],
+      "phrases": []
+    },
+    {
+      "id": "courtesy",
+      "examples": [
+        "Thank you.",
+        "Thanks for your help.",
+        "You are welcome."
+      ],
+      "phrases": []
+    }
+  ]
+}

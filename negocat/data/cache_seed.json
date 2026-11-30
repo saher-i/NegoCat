@@ -1,0 +1,52 @@
+[
+  {
+    "id": "negocat-neutral-v1-advisor-0",
+    "scope": "negocat:neutral-v1:advisor:dabd9263b0991d5832f80c23edc5ccb6e6ee1667b182b1c6cc3be8e99d10f77f",
+    "request": "Hello.",
+    "response": "Hello! How can I help you today?",
+    "review_status": "approved",
+    "reviewed_by": "bundled_developer_seed_v1",
+    "provenance": "Authored starter reply; not a human-labeled model output.",
+    "max_history_messages": 0
+  },
+  {
+    "id": "negocat-neutral-v1-advisor-1",
+    "scope": "negocat:neutral-v1:advisor:dabd9263b0991d5832f80c23edc5ccb6e6ee1667b182b1c6cc3be8e99d10f77f",
+    "request": "Hi!",
+    "response": "Hi! How can I help?",
+    "review_status": "approved",
+    "reviewed_by": "bundled_developer_seed_v1",
+    "provenance": "Authored starter reply; not a human-labeled model output.",
+    "max_history_messages": 0
+  },
+  {
+    "id": "negocat-neutral-v1-negotiator-0",
+    "scope": "negocat:neutral-v1:negotiator:5dd15439bb7f520aa37a4e9d3b898f948db2e1600360132da96f1afc6fd3ac15",
+    "request": "Just a moment, please.",
+    "response": "Of course, take your time.",
+    "review_status": "approved",
+    "reviewed_by": "bundled_developer_seed_v1",
+    "provenance": "Authored starter reply; not a human-labeled model output.",
+    "max_history_messages": null
+  },
+  {
+    "id": "negocat-neutral-v1-negotiator-1",
+    "scope": "negocat:neutral-v1:negotiator:5dd15439bb7f520aa37a4e9d3b898f948db2e1600360132da96f1afc6fd3ac15",
+    "request": "hmm i can check, just a min",
+    "response": "Sure, take your time.",
+    "review_status": "approved",
+    "reviewed_by": "bundled_developer_seed_v1",
+    "provenance": "Authored starter reply; not a human-labeled model output.",
+    "max_history_messages": null
+  },
+  {
+    "id": "negocat-neutral-v1-negotiator-2",
+    "scope": "negocat:neutral-v1:negotiator:5dd15439bb7f520aa37a4e9d3b898f948db2e1600360132da96f1afc6fd3ac15",
+    "request": "Please hold while I check.",
+    "response": "Of course, I’ll wait.",
+    "review_status": "approved",
+    "reviewed_by": "bundled_developer_seed_v1",
+    "provenance": "Authored starter reply; not a human-labeled model output.",
+    "max_history_messages": null
+  }
+]
